@@ -65,7 +65,7 @@ namespace Lumen
         void ApplyChanges()
         {
             ApplyView();
-            if(look.Wallpaper.Length>0 && look.WallpaperOpacity>0 && !(win.Resources["WallpaperBrush"] is ImageBrush)){
+            if(!look.HyperGlass && look.Wallpaper.Length>0 && look.WallpaperOpacity>0 && !(win.Resources["WallpaperBrush"] is ImageBrush)){
                 look.Wallpaper="";
                 if(page==2)SetPage(2);
                 Say(I18n.Get("ImageUnavailable"));
@@ -79,9 +79,22 @@ namespace Lumen
             try {look.Save();pending=false;}
             catch(Exception){Say(I18n.Get("AppearanceError"));}
         }
+        void GlassStatus()
+        {
+            Text("GlassStatus").Visibility=page==2 && look.HyperGlass && glass.Failed?Yes:No;
+        }
+        void RefreshGlass()
+        {
+            if(glass.Active)motion.Glass(()=>look.Apply(win,true));
+            else look.Apply(win);
+            GlassStatus();
+        }
         void ApplyView()
         {
-            look.Apply(win);
+            motion.Enabled=look.Animate;
+            look.Apply(win,glass.Active);
+            GlassStatus();
+            glass.Configure(look);
             Get<Border>("SearchBox").Height=look.Compact?56:66;
             Text("Shortcut").Text=Host.Key<0 || win.Width<600?"":I18n.Hotkey(Host.Key);
             Get<ScrollViewer>("ContentScroll").MaxHeight=Math.Max(130,availableHeight-97);
@@ -109,7 +122,9 @@ namespace Lumen
             Get<StackPanel>("Look").Visibility=Get<DockPanel>("StyleFooter").Visibility=page==0?No:Yes;
             if(page==0){UpdateKeys();SetStartup();ShowRoots();}
             else appearance.Show(page-1);
+            GlassStatus();
             Get<ScrollViewer>("ContentScroll").ScrollToTop();
+            motion.Page(Get<ScrollViewer>("ContentScroll"));
         }
     }
 }

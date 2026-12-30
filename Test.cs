@@ -41,6 +41,85 @@ namespace Lumen
             }
             return null;
         }
+        static void Link(string path,string target)
+        {
+            dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell",true));
+            try {
+                dynamic shortcut=shell.CreateShortcut(path);
+                try {shortcut.TargetPath=target;shortcut.Save();}
+                finally {System.Runtime.InteropServices.Marshal.FinalReleaseComObject(shortcut);}
+            } finally {System.Runtime.InteropServices.Marshal.FinalReleaseComObject(shell);}
+        }
+        static void AppFixtures(string work)
+        {
+            Directory.CreateDirectory(Path.Combine(work,"Lumen"));
+            string executable=Path.Combine(work,"Lumen.EXE");
+            File.Copy("bin/Lumen.exe",executable);
+            Link(Path.Combine(work,"Lumen.lnk"),executable);
+            string doc=Path.Combine(work,"Lumen.md");
+            File.WriteAllText(doc,"Lumen");
+            Link(Path.Combine(work,"Notes.lnk"),doc);
+            File.WriteAllText(Path.Combine(work,"Invalid.exe"),"This is not a program.");
+            for(int i=0;i<70;i++)File.WriteAllText(Path.Combine(work,"Lum"+i+".x"),"");
+        }
+        static void CheckApps(TextBox query,ListBox list)
+        {
+            query.Text="lumen";
+            for(int i=0;i<80;i++){
+                Pump(50);
+                if(list.Items.Count==4 && ((Row)list.Items[0]).AppIcon!=null && ((Row)list.Items[1]).AppIcon!=null)break;
+            }
+            Capture("apps");
+            Check(list.Items.Count==4,"app matches");
+            var exe=(Row)list.Items[0];var shortcut=(Row)list.Items[1];
+            Check(exe.Data.AppRank==2 && shortcut.Data.AppRank==1 && ((Row)list.Items[2]).Data.IsDirectory,"exe first, shortcut second, folder third");
+            Check(exe.AppIcon!=null && exe.AppIcon.IsFrozen && Object.ReferenceEquals(exe.AppIcon,shortcut.AppIcon),"native icon shared by exe and shortcut");
+            Check(Child<Image>(list.ItemContainerGenerator.ContainerFromIndex(0),"").Source==exe.AppIcon,"image bound to first result");
+            query.Text="lum";Pump(220);
+            Check(list.Items.Count==50 && ((Row)list.Items[0]).Data.AppRank==2 && ((Row)list.Items[1]).Data.AppRank==1,"app before top-50 cutoff");
+            query.Text="lumen.md";Pump(180);
+            Check(((Row)list.SelectedItem).Title=="Lumen.md","explicit document name");
+            query.Text="invalid.exe";Pump(180);
+            var invalid=(Row)list.SelectedItem;
+            Check(invalid.Data.Executable==null && invalid.AppIcon==null && invalid.Kind!=I18n.Get("Program"),"invalid exe receives no boost");
+            query.Text="notes.lnk";Pump(180);
+            Check(((Row)list.SelectedItem).Data.Executable==null,"document link receives no boost");
+            query.Text="lumen";Pump(40);query.Text="проект";Pump(200);
+            Check(((Row)list.SelectedItem).Title=="Проект.pdf" && ((Row)list.SelectedItem).AppIcon==null,"no stale icon");
+            query.Clear();
+        }
+        static void CheckAppearance()
+        {
+            var before=Palette.Load();
+            var model=new Palette{Wallpaper="keep.png",Transparency=12};
+            Check(model.Animate && !model.HyperGlass,"motion on, screen capture opt-in");
+            var panel=Get<StackPanel>("Look");
+            // Use an isolated editor and simulated ready state. No desktop capture in the test suite.
+            var editor=new AppearanceControls(win,panel,model,()=>model.Apply(win,true),on=>{},note=>{});
+            editor.Show(1);Pump(50);
+            var toggle=Child<CheckBox>(panel,I18n.Get("HyperGlass"));
+            toggle.IsChecked=true;toggle.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+            Pump(80);
+            Check(model.HyperGlass && ((SolidColorBrush)win.Resources["Panel"]).Color.A==92,"glass surface at default");
+            model.Apply(win,false);
+            Check(((SolidColorBrush)win.Resources["Panel"]).Color.A==255,"solid until the first frame");
+            foreach(var key in new[]{"Frost","Tint","Refraction","Saturation","Surface"})
+                Child<Slider>(panel,I18n.Get(key)).Value=80;
+            editor.Show(2);Pump(60);
+            var animate=Child<CheckBox>(panel,I18n.Get("Animate"));
+            animate.IsChecked=false;animate.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+            model.Save();
+            var saved=Palette.Load();
+            Check(!saved.Animate && saved.HyperGlass && saved.Frost==80 && saved.Tint==80 &&
+                saved.Refraction==80 && saved.Saturation==80 && saved.Surface==80,"optics and motion persisted");
+            editor.Show(1);Pump(80);
+            Child<Button>(panel,I18n.Get("ResetGlass")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(model.Frost==52 && model.Tint==50 && model.Refraction==67 && model.Saturation==62 &&
+                model.Surface==50 && !model.Animate && model.Wallpaper=="keep.png" && model.Transparency==12,
+                "glass reset preserves other settings");
+            Capture("hyperglass-controls");
+            before.Save();before.Apply(win);
+        }
         static void CheckLanguages()
         {
             var picker=Get<ComboBox>("LanguagePicker");
@@ -68,9 +147,11 @@ namespace Lumen
                 Click("Tab1");Pump(50);
                 if(Child<Button>(Get<StackPanel>("Look"),words["Light"])==null)throw new Exception("Theme page "+code);
                 Click("Tab2");Pump(40);
-                if(Child<Slider>(Get<StackPanel>("Look"),words["Transparency"])==null)throw new Exception("Background page "+code);
+                if(Child<Slider>(Get<StackPanel>("Look"),words["Transparency"])==null ||
+                   Child<CheckBox>(Get<StackPanel>("Look"),words["HyperGlass"])==null)throw new Exception("Background page "+code);
                 Click("Tab3");Pump(40);
-                if(Child<CheckBox>(Get<StackPanel>("Look"),words["Compact"])==null)throw new Exception("View page "+code);
+                if(Child<CheckBox>(Get<StackPanel>("Look"),words["Compact"])==null ||
+                   Child<CheckBox>(Get<StackPanel>("Look"),words["Animate"])==null)throw new Exception("View page "+code);
                 Click("CloseSettings");Pump(125);
                 Check(query.Text=="маяк" && list.Items.Count==1 && ((Row)list.SelectedItem).Title=="Проект маяк.png" &&
                     Get<TextBlock>("Heading").Text==words["Results"],code+" query preserved");
@@ -106,11 +187,13 @@ namespace Lumen
                     File.WriteAllText(Path.Combine(work,file),file.EndsWith(".pdf")?"same":file);
                 }
                 Directory.CreateDirectory(Path.Combine(work,"Проектная работа"));
+                AppFixtures(work);
                 win=Host.CreateWindow();
                 win.Topmost=false;win.ShowActivated=false;win.Left=-12000;win.Top=-10000;
                 using(var l=new Launcher(win)){
-                    l.Start();l.Prepare(false,900);win.Show();Pump(400);Capture("home");
+                    l.Start();l.Prepare(false,900);l.AnimateOpen();win.Show();Pump(400);Capture("home");
                     var q=Get<TextBox>("Query");var list=Get<ListBox>("List");
+                    CheckApps(q,list);
                     Check(Row.ShortDirectory(@"C:\example\this-is-a-very-long-path\with-many-parts\projects\design\images").EndsWith(@"design\images"),"parent folder visible");
                     q.Text="проект";Pump(260);Capture("results");
                     Check(list.Items.Count>=6 && ((Row)list.SelectedItem).Title=="Проект.pdf","ranking");
@@ -123,7 +206,7 @@ namespace Lumen
                     Click("Back");Pump(180);Check(list.Items.Count>=6,"back");
                     q.Text="нет такого файла 999999";Pump(150);Capture("empty");Check(list.Items.Count==0,"no hits");
                     Click("Settings");Capture("settings");
-                    Click("Tab1");Capture("themes");Click("Tab2");Capture("glass");Click("Tab3");Capture("text");
+                    Click("Tab1");Capture("themes");Click("Tab2");Capture("glass");CheckAppearance();Click("Tab3");Capture("text");
                     Click("CloseSettings");Click("Clear");Pump(180);
                     Check(String.IsNullOrEmpty(q.Text) && list.Items.Count<=4 && win.ActualHeight<320,"compact home");
                     q.Text="маяк";Pump(150);Capture("one");

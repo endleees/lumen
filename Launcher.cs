@@ -14,8 +14,16 @@ using Forms = System.Windows.Forms;
 
 namespace Lumen
 {
-    internal sealed class Row
+    internal sealed class Row : System.ComponentModel.INotifyPropertyChanged
     {
+        public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
+        public ImageSource AppIcon {get;private set;}
+        internal void SetIcon(ImageSource bitmap)
+        {
+            AppIcon=bitmap;
+            var changed=PropertyChanged;
+            if(changed!=null)changed(this,new System.ComponentModel.PropertyChangedEventArgs("AppIcon"));
+        }
         public Entry Data {get;private set;}
         public string Title {get;private set;}
         public string FullPath {get{return Data.Path;}}
@@ -64,7 +72,12 @@ namespace Lumen
                 string ext=Path.GetExtension(entry.Path).ToLowerInvariant();
                 Kind=Size(entry.Bytes);
                 switch(ext){
-                    case ".lnk":case ".exe":case ".appref-ms":icon="apps";color="#B3A1FF";Kind=ext==".lnk"?I18n.Get("Shortcut"):I18n.Get("Program");break;
+                    case ".exe":case ".appref-ms":
+                        if(entry.Executable!=null || ext==".appref-ms"){
+                            icon="apps";color="#B3A1FF";Kind=I18n.Get("Program");
+                        }
+                        break;
+                    case ".lnk":icon="apps";color="#B3A1FF";Kind=I18n.Get("Shortcut");break;
                     case ".png":case ".jpg":case ".jpeg":case ".gif":case ".webp":case ".avif":case ".svg":case ".heic":icon="photos";color="#FF9CC0";break;
                     case ".zip":case ".rar":case ".7z":case ".tar":case ".gz":icon="archive";color="#FFC36F";break;
                     case ".pdf":color="#FF978B";break;
@@ -104,6 +117,9 @@ namespace Lumen
         readonly StackPanel main;
         readonly Grid overlay;
         readonly TextBlock status;
+        readonly AppIcons icons=new AppIcons();
+        readonly Motion motion;
+        readonly HyperGlass glass;
         Snapshot data=new Snapshot();
         Catalog catalog;
         Entry[] quick;
@@ -134,6 +150,7 @@ namespace Lumen
                 Btn("Clear").Visibility=query.Text.Length==0?No:Yes;
                 Text("Shortcut").Visibility=query.Text.Length==0?Yes:No;
                 if(preparing)return;
+                icons.Cancel();
                 CancelCopies(); Menu(false); revision++; delay.Stop();openWhenReady=null;
                 if(IsQuick)Find();else {paused=true;delay.Start();}
             };
@@ -148,6 +165,8 @@ namespace Lumen
             Get<CheckBox>("Startup").Click+=(s,e)=>{try {Host.Startup=Get<CheckBox>("Startup").IsChecked==true;} catch(Exception){Text("OptionsStatus").Text=I18n.Get("StartupError"); }SetStartup();};
             for(int i=0;i<3;i++){int key=i;Wire(KeyButton(i),()=>SetKey(key));}
             quick=Shortcuts();
+            motion=new Motion(win);
+            glass=new HyperGlass(win,RefreshGlass);
             SetupView();
         }
         static Entry[] Shortcuts()
@@ -199,6 +218,7 @@ namespace Lumen
             if(IsQuick || !look.ShowStatus)Text("Meta").Text=s;
             notice.Start();
         }
+        internal void AnimateOpen(){motion.Show();}
         internal void Prepare(bool settings,double height)
         {
             availableHeight=Math.Max(230,Math.Min(562,height-4));
@@ -206,6 +226,7 @@ namespace Lumen
         }
         internal void Reset()
         {
+            icons.Cancel();
             delay.Stop();notice.Stop();preparing=true;CancelCopies();revision++;openWhenReady=null;
             overlay.Visibility=No; options.Visibility=No; main.Visibility=Yes;query.Clear();
             list.ItemsSource=null;preparing=false;paused=false;
@@ -219,12 +240,13 @@ namespace Lumen
         }
         void Options(bool show)
         {
+            icons.Cancel();
             Menu(false); CancelCopies();revision++;delay.Stop();openWhenReady=null;
             main.Visibility=show?No:Yes;
             options.Visibility=show?Yes:No;
             ApplyView();
             if(show)SetPage(0);
-            else { SavePending(); Find(); }
+            else { SavePending(); Find(); if(win.IsVisible)motion.Show(); }
             SetStatus();Focus();
         }
         void ShowRows(Entry[] items,string label,string meta,string empty,string help,bool shortcuts)
@@ -245,6 +267,8 @@ namespace Lumen
                 list.SelectedIndex=Math.Max(0,pos);list.ScrollIntoView(list.SelectedItem);
             }
             paused=false;
+            icons.Populate(rows);
+            motion.Results(list,shortcuts);
         }
         async void Find()
         {
@@ -448,6 +472,9 @@ namespace Lumen
         }
         public void Dispose()
         {
+            glass.Dispose();
+            motion.Dispose();
+            icons.Cancel();
             SavePending();discarded=true;delay.Stop();notice.Stop();revision++;
             if(catalog!=null) catalog.Dispose();CancelCopies();
         }

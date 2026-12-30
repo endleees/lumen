@@ -8,9 +8,13 @@ priv fn boundary(c: u16) -> bool {
 
 priv fn space(c: u16) -> bool { c <= 32 || c == 160 }
 
+priv const SCALE: u64 = 1000000
+priv const MULTIWORD: u64 = 5
+priv const ABBREVIATION: u64 = 7
+
 /// A smaller number wins. Keep each tier disjoint even for long filenames.
 priv fn penalty(tier: u64, pos: u64, len: u64) -> u64 {
-    tier * 1000000 + std.num.min(pos, 4095u64) * 128 + std.num.min(len, 65535u64)
+    tier * SCALE + std.num.min(pos, 4095u64) * 128 + std.num.min(len, 65535u64)
 }
 
 priv const MISS: u64 = 99999999
@@ -54,7 +58,7 @@ priv fn abbreviation(name: [u16], q: [u16]) -> u64 {
             if name[k] != q[j] { gaps += 1; continue }
             if boundary(name[k - 1]) { gaps /= 2 }
             j += 1
-            if j == q.len() { return penalty(7, i + gaps, name.len()) }
+            if j == q.len() { return penalty(ABBREVIATION, i + gaps, name.len()) }
         }
     }
     MISS
@@ -87,7 +91,7 @@ priv fn rank(name: [u16], q: [u16], words: [Term]) -> u64 {
         worst = std.num.max(worst, hit)
     }
     // Preserve each word's alignment score but prefer a contiguous phrase.
-    5000000 + worst / 4
+    MULTIWORD * SCALE + worst / 4
 }
 
 /// The UTF-16 buffer contains concatenated file names. Offsets has N + 1
@@ -95,26 +99,45 @@ priv fn rank(name: [u16], q: [u16], words: [Term]) -> u64 {
 /// in best-first order. Equal scores retain the host's input order.
 @export("spot_search")
 pub fn search(names: [u16], offsets: [u32], query: [u16], mut ids: [u32]) -> i32 {
-    top_matches(names, offsets, query, mut ids)
+    top_matches(names, offsets, [], query, mut ids)
 }
 
-priv fn top_matches(names: [u16], offsets: [u32], query: [u16], mut ids: [u32]) -> i32 {
+/// Pass one label per name (2 executable, 1 shortcut to an executable, 0 other)
+/// or an empty slice to use the original order. Malformed input returns zero.
+@export("spot_search_apps")
+pub fn search_apps(names: [u16], offsets: [u32], applications: [u8], query: [u16], mut ids: [u32]) -> i32 {
+    top_matches(names, offsets, applications, query, mut ids)
+}
+
+priv fn top_matches(names: [u16], offsets: [u32], applications: [u8], query: [u16], mut ids: [u32]) -> i32 {
     if offsets.len() < 2 || ids.len() == 0 || query.len() == 0 { return 0 }
     if offsets[0] != 0 || offsets[offsets.len() - 1].to_u64() != names.len() { return 0 }
     let n = offsets.len() - 1
-    if n > 2147483647 { return 0 }
+    if n > 2147483647 || (applications.len() != 0 && applications.len() != n) { return 0 }
     let words = terms(query)
     if words.is_empty() { return 0 }
+    let dot = std.slice.find_index(query) { c => c == '.' }
     let limit = std.num.min(n, ids.len())
     let heap = std.BinaryHeap.with_capacity<u64>(limit)
     let start = 0u64
     for i in 0..n {
         let end = offsets[i + 1].to_u64()
         if end < start || end > names.len() { return 0 }
+        let app = if applications.len() == 0 { 0u64 } else { applications[i].to_u64() }
+        if app > 2 { return 0 }
         let score = rank(names[start..end], query, words)
         start = end
         if score == MISS { continue }
-        let key = (score << 32) | i
+        let band = score / SCALE
+        let tier = if band == 1 && app != 0 && dot.is_none() {
+            // A plain app name matches its executable or shortcut as exactly as its folder.
+            0u64
+        } else if band >= MULTIWORD && band < ABBREVIATION {
+            // Multiword penalties can span two bands but belong to the same match class.
+            MULTIWORD
+        } else { band }
+        // Order before truncation by match class, app priority, full score (< 2^24), then input index.
+        let key = (tier << 60) | ((2 - app) << 56) | (score << 32) | i
         if heap.len() < limit {
             heap.push(key)
         } else if key < (heap.peek_cloned() ?? 0) {

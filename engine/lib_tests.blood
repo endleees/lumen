@@ -1,6 +1,10 @@
 namespace spotcore
 
 priv fn hits(files: [str], needle: str, limit: u64) -> Vec<u32> {
+    app_hits(files, [], needle, limit)
+}
+
+priv fn app_hits(files: [str], applications: [u8], needle: str, limit: u64) -> Vec<u32> {
     let names: Vec<u16> = []
     let offsets: Vec<u32> = [0]
     for f in files {
@@ -9,7 +13,7 @@ priv fn hits(files: [str], needle: str, limit: u64) -> Vec<u32> {
     }
     let ids = Vec.filled<u32>(limit, 0)
     let query = std.utf16.utf8_to_utf16(needle)
-    let found = top_matches(names, offsets, query, mut ids)
+    let found = top_matches(names, offsets, applications, query, mut ids)
     ids.slice(0, found.to_u64())
 }
 
@@ -54,4 +58,43 @@ test "invalid offsets produce zero results without writing output" {
     assert search(text, [0, 4], text, mut ids) == 0
     assert search(text, [0, 3, 2, 3], text, mut ids) == 0
     assert ids[0] == 42
+}
+
+test "prefer applications before truncating without overriding better matches" {
+    let files = ["cat.md", "cat.lnk", "cat.exe", "cat", "catalog.exe", "cat.exe"]
+    let apps = [0u8, 1, 2, 0, 2, 2]
+    assert std.slice.eq(app_hits(files, apps, "cat", 6), [2u32, 5, 1, 3, 0, 4])
+    assert std.slice.eq(app_hits(files, apps, "cat", 2), [2u32, 5])
+    assert std.slice.eq(hits(files, "cat", 6), [3u32, 0, 1, 2, 5, 4])
+}
+
+test "a plain app name outranks its folder but an explicit filename wins" {
+    let files = ["lumen", "lumen.lnk", "lumen.exe", "lumen.pdf.exe", "lumen.pdf"]
+    let apps = [0u8, 1, 2, 2, 0]
+    assert std.slice.eq(app_hits(files, apps, "lumen", 5), [2u32, 1, 0, 4, 3])
+    assert std.slice.eq(app_hits(files, apps, "lumen.pdf", 2), [4u32, 3])
+    assert std.slice.eq(app_hits(["lumen", "lumen.lnk"], [0, 0], "lumen", 1), [0u32])
+}
+
+test "within each class prefer executables even when further into the name" {
+    let files = ["a cat.md", "very long cat.exe", "xcat.doc", "longcat.exe", "car and tree.exe"]
+    assert std.slice.eq(app_hits(files, [0, 2, 0, 2, 2], "cat", 5), [1u32, 0, 3, 2, 4])
+}
+
+test "all noncontiguous multiword matches share a class" {
+    let files = ["new cat.txt", "xxnew-cat.exe", "cat new.pdf"]
+    assert std.slice.eq(app_hits(files, [0, 2, 0], "cat new", 3), [2u32, 1, 0])
+    assert std.slice.eq(hits(files, "cat new", 3), [2u32, 0, 1])
+}
+
+test "application labels must be empty or valid for every item" {
+    let ids = [42u32]
+    let text = std.utf16.utf8_to_utf16("abcabc")
+    let query = std.utf16.utf8_to_utf16("abc")
+    assert search_apps(text, [0, 3, 6], [2], query, mut ids) == 0
+    assert search_apps(text, [0, 3, 6], [0, 1, 2], query, mut ids) == 0
+    assert search_apps(text, [0, 3, 6], [2, 3], query, mut ids) == 0
+    assert ids[0] == 42
+    assert search_apps(text, [0, 3, 6], [], query, mut ids) == 1
+    assert ids[0] == 0
 }

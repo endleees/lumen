@@ -141,6 +141,7 @@ namespace Lumen
             int x=bounds.Left+(int)((bounds.Width-width*dpi)/2);
             int y=bounds.Top+(int)Math.Max(0,Math.Min(bounds.Height*.24,bounds.Height-562*dpi));
             SetWindowPos(handle,IntPtr.Zero,x,y,0,0,0x0015);
+            launcher.AnimateOpen();
             window.Show(); SetForegroundWindow(handle); window.Activate();
             launcher.Focus();
         }
@@ -196,7 +197,8 @@ namespace Lumen
     {
         [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory|DllImportSearchPath.System32)]
         [DllImport("spotcore.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling=true)]
-        static extern unsafe int spot_search(char* names,UIntPtr n,uint* offsets,UIntPtr count,char* query,UIntPtr qlen,uint* output,UIntPtr cap);
+        static extern unsafe int spot_search_apps(char* names,UIntPtr n,uint* offsets,UIntPtr count,
+            byte* applications,UIntPtr appCount,char* query,UIntPtr qlen,uint* output,UIntPtr cap);
         internal static unsafe Entry[] Find(Snapshot index,string query)
         {
             if(index.Items.Length==0 || String.IsNullOrWhiteSpace(query))return new Entry[0];
@@ -205,7 +207,9 @@ namespace Lumen
             int n;
             fixed(char* names=index.Names, text=q)
             fixed(uint* offsets=index.Offsets, result=ids)
-                n=spot_search(names,(UIntPtr)index.Names.Length,offsets,(UIntPtr)index.Offsets.Length,text,(UIntPtr)q.Length,result,(UIntPtr)ids.Length);
+            fixed(byte* apps=index.Applications)
+                n=spot_search_apps(names,(UIntPtr)index.Names.Length,offsets,(UIntPtr)index.Offsets.Length,
+                    apps,(UIntPtr)index.Applications.Length,text,(UIntPtr)q.Length,result,(UIntPtr)ids.Length);
             if(n<0 || n>ids.Length)throw new InvalidDataException(I18n.Get("SearchError"));
             Entry[] hits=new Entry[n];
             for(int i=0;i<n;i++)hits[i]=index.Items[ids[i]];

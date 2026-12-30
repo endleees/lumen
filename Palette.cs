@@ -22,6 +22,14 @@ namespace Lumen
         public bool TintHeader { get; set; }
         public bool ColorIcons { get; set; }
         public bool Compact { get; set; }
+        public bool Animate { get; set; }
+        public bool HyperGlass { get; set; }
+        public int Frost { get; set; }
+        public int Tint { get; set; }
+        public int Refraction { get; set; }
+        public int Saturation { get; set; }
+        public int Surface { get; set; }
+        internal bool IsLight { get; private set; }
         public bool ShowQuick { get; set; }
         public bool ShowStatus { get; set; }
         public int TextSize { get; set; }
@@ -42,9 +50,16 @@ namespace Lumen
             Background = Wallpaper = "";
             WallpaperOpacity = 24;
             ShowQuick = ShowStatus = true;
+            Animate = true;
+            ResetGlass();
             TextSize = 14;
             IconSize = 18;
             Font = "Segoe UI";
+        }
+
+        public void ResetGlass()
+        {
+            Frost=52; Tint=50; Refraction=67; Saturation=62; Surface=50;
         }
 
         static int Clamp(int value, int lo, int hi) { return Math.Min(hi, Math.Max(lo, value)); }
@@ -66,6 +81,11 @@ namespace Lumen
             IconSize = Clamp(IconSize, 14, 22);
             WallpaperOpacity = Clamp(WallpaperOpacity, 0, 100);
             Transparency = Clamp(Transparency, 0, 48);
+            Frost=Clamp(Frost,0,100);
+            Tint=Clamp(Tint,0,100);
+            Refraction=Clamp(Refraction,0,100);
+            Saturation=Clamp(Saturation,0,100);
+            Surface=Clamp(Surface,0,100);
         }
 
         public static Palette Load()
@@ -208,7 +228,14 @@ namespace Lumen
             r[key] = brush;
         }
 
-        public void Apply(Window win)
+        // RustyFiles v1.3.5 theme.rs uses two washes over the shader output.
+        // Compose them here because the list has only one WPF background.
+        static double Wash(double value,double middle,double full)
+        {
+            return value<=.5 ? value*2*middle : middle+(value*2-1)*(full-middle);
+        }
+
+        public void Apply(Window win,bool glass=false)
         {
             Normalize();
             var r = win.Resources;
@@ -216,9 +243,10 @@ namespace Lumen
             bool black = Theme == 3;
             Color accent = Accent == "system" ? SystemParameters.WindowGlassColor : Hex(Accent);
             accent.A = 255;
-            bool custom = Background.Length != 0;
+            bool custom = Background.Length != 0 && !HyperGlass;
             Color panel = custom ? Hex(Background) : light ? Hex("#FCFCFD") : black ? Colors.Black : Hex("#191B20");
             if (custom) light = Luma(panel) > 0.18;
+            IsLight=light;
             Color ink = light ? Hex("#17191E") : Hex("#F2F2F4");
             Color shell = custom ? Mix(panel, ink, .04) : light ? Hex("#F1F3F6") : black ? Colors.Black : Hex("#1E2027");
             Color card = custom ? Mix(panel, ink, .065) : light ? Hex("#F1F2F5") : black ? Hex("#111111") : Hex("#25272D");
@@ -235,14 +263,25 @@ namespace Lumen
                 if (Math.Max(a,b)/Math.Min(a,b) >= 2.75) break;
                 accent=Mix(accent,ink,.13);
             }
-            if (cachedPath != Wallpaper)
+            if (!HyperGlass && cachedPath != Wallpaper)
             {
                 image=DecodeWallpaper(Wallpaper);
                 cachedPath=Wallpaper;
             }
-            double opacity = 1 - Transparency/100.0;
-            double picture = image == null ? 0 : WallpaperOpacity/100.0;
+            // Keep an opaque fallback until the renderer has presented a frame.
+            glass = glass && HyperGlass;
+            double opacity = HyperGlass ? 1 : 1 - Transparency/100.0;
+            double picture = HyperGlass || image == null ? 0 : WallpaperOpacity/100.0;
             double surface = opacity * (1-picture);
+            double wash = Surface/100.0;
+            if(glass){
+                double frameWash=light ? Wash(wash,.20,.30) : Wash(wash,.18,.40);
+                double contentWash=light ? Wash(wash,.35,.50) : Wash(wash,.22,.45);
+                // A completely clear pixel passes clicks through layered windows.
+                surface = Math.Max(1.0/255,1-(1-frameWash)*(1-contentWash));
+                opacity = .40+.30*wash;
+                muted = Mix(muted,ink,.30);
+            }
             if (picture > 0)
             {
                 // Source-over composition: surface + (1-surface)*photoAlpha = opacity.
@@ -255,11 +294,12 @@ namespace Lumen
             Set(r,"Shell",shell,surface);
             Set(r,"Panel",panel,surface);
             Set(r,"Header",TintHeader ? Mix(shell,accent,.16) : shell,opacity*(1-.65*picture));
-            Set(r,"Card",card,1-.28*picture);
+            Set(r,"Card",card,glass ? opacity : 1-.28*picture);
             Set(r,"Popup",card);
-            Set(r,"Line",line);
-            Set(r,"Hover",hover);
-            Set(r,"Selected",selected);
+            Set(r,"Line",glass ? Mix(line,ink,.25) : line,glass ? .35 : 1);
+            Set(r,"Hover",hover,glass ? .55 : 1);
+            Set(r,"Selected",selected,glass ? .72 : 1);
+            Set(r,"SelectionFill",glass ? Mix(selected,accent,.26) : selected,glass ? .36 : 1);
             Set(r,"Accent",accent);
             Set(r,"Ink",ink);
             Set(r,"Muted",muted);
@@ -268,6 +308,7 @@ namespace Lumen
             r["BodySize"] = (double)TextSize;
             r["SmallSize"] = (double)Math.Max(10,TextSize-2);
             r["IconSize"] = (double)IconSize;
+            r["AppIconSize"] = IconSize + 6d;
             r["SearchSize"] = TextSize + 6d;
             double extra=Math.Max(0,TextSize-14);
             r["ResultHeight"] = (Compact ? 44d : 52d) + 2*extra;

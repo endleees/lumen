@@ -11,6 +11,13 @@ namespace Lumen
     public sealed class Entry
     {
         public string Name, Path;
+        // The local executable supplies its icon. Always open the original path
+        // so shortcut arguments and working directories keep working.
+        public string Executable;
+        public byte AppRank { get {
+            if (Executable == null) return 0;
+            return Path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? (byte)2 : (byte)1;
+        } }
         public bool IsDirectory;
         public long Bytes;
         public DateTime Modified;
@@ -22,6 +29,7 @@ namespace Lumen
         public Entry[] Items = new Entry[0];
         public char[] Names = new char[0];
         public uint[] Offsets = new uint[1];
+        public byte[] Applications = new byte[0];
     }
 
     public sealed class Catalog : IDisposable
@@ -128,6 +136,7 @@ namespace Lumen
                 this.progress = progress;
                 var worker = new Thread(Run) { IsBackground = true, Name = "Lumen index",
                     Priority = ThreadPriority.BelowNormal };
+                worker.SetApartmentState(ApartmentState.STA);
                 worker.Start();
             }
         }
@@ -253,9 +262,12 @@ namespace Lumen
         {
             var file = item as FileInfo;
             string name = item.Name;
-            if (file != null && name.Length > 4 && name.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase))
+            bool link = file != null && name.Length > 4 && name.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase);
+            bool candidate = link || (file != null && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase));
+            if (link)
                 name = name.Substring(0, name.Length - 4);
             return new Entry { Name = name, Path = item.FullName, IsDirectory = file == null,
+                Executable = candidate ? LocalApps.ExecutableFor(item.FullName) : null,
                 Bytes = file == null ? 0 : file.Length, Modified = item.LastWriteTime };
         }
 
@@ -308,7 +320,7 @@ namespace Lumen
                 {
                     Entry fresh = Describe(item);
                     if (old != null && fresh.Bytes == old.Bytes && fresh.Modified == old.Modified &&
-                        fresh.Path == old.Path) return false;
+                        fresh.Path == old.Path && fresh.Executable == old.Executable) return false;
                     files[path] = fresh;
                     if (fresh.IsDirectory && (old == null || old.Path != path))
                     {
@@ -339,10 +351,12 @@ namespace Lumen
             var items = new Entry[files.Count];
             files.Values.CopyTo(items, 0);
             var starts = new uint[items.Length + 1];
+            var applications = new byte[items.Length];
             int total = 0;
             for (int i = 0; i < items.Length; i++)
             {
                 string path = items[i].Path;
+                applications[i] = items[i].AppRank;
                 total += path.Length - path.LastIndexOf('\\') - 1;
                 starts[i + 1] = (uint)total;
             }
@@ -355,7 +369,7 @@ namespace Lumen
                 for (int j = (int)starts[i]; j < (int)starts[i + 1]; j++)
                     names[j] = Char.ToLowerInvariant(path[source++]);
             }
-            if (!stopped) publish(new Snapshot { Items = items, Names = names, Offsets = starts }, scanning);
+            if (!stopped) publish(new Snapshot { Items = items, Names = names, Offsets = starts, Applications = applications }, scanning);
         }
 
         static FileStream OpenLocal(string path)
@@ -381,7 +395,7 @@ namespace Lumen
             return true;
         }
 
-        // Only this explicit action reads contents. Size narrows the candidates, then compare bytes.
+        // Only the explicit duplicate action compares file contents byte by byte.
         public static Entry[] FindCopies(Snapshot data, Entry original, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();

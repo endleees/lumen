@@ -147,7 +147,7 @@
     </Border>
     <ControlTemplate.Triggers>
      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="row" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
-     <Trigger Property="IsSelected" Value="True"><Setter TargetName="row" Property="Background" Value="{DynamicResource Selected}"/><Setter TargetName="bar" Property="Visibility" Value="Visible"/></Trigger>
+     <Trigger Property="IsSelected" Value="True"><Setter TargetName="row" Property="Background" Value="{DynamicResource SelectionFill}"/><Setter TargetName="bar" Property="Visibility" Value="Visible"/></Trigger>
     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
@@ -182,9 +182,16 @@
         <ListBox.ItemTemplate><DataTemplate>
          <Grid ToolTip="{Binding FullPath}" Background="Transparent">
           <Grid.ColumnDefinitions><ColumnDefinition Width="35"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-          <Viewbox Width="{DynamicResource IconSize}" Height="{DynamicResource IconSize}" HorizontalAlignment="Left">
-           <Canvas Width="24" Height="24"><Path Data="{Binding Drawing}" Stroke="{Binding IconBrush}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas>
-          </Viewbox>
+          <Grid HorizontalAlignment="Left" VerticalAlignment="Center" Width="{DynamicResource AppIconSize}" Height="{DynamicResource AppIconSize}" Margin="-3,0,0,0">
+           <Image Source="{Binding AppIcon}" RenderOptions.BitmapScalingMode="HighQuality" Stretch="Uniform" SnapsToDevicePixels="True"/>
+           <Viewbox Width="{DynamicResource IconSize}" Height="{DynamicResource IconSize}">
+            <Viewbox.Style><Style TargetType="Viewbox">
+             <Setter Property="Visibility" Value="Collapsed"/>
+             <Style.Triggers><DataTrigger Binding="{Binding AppIcon}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+            </Style></Viewbox.Style>
+            <Canvas Width="24" Height="24"><Path Data="{Binding Drawing}" Stroke="{Binding IconBrush}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas>
+           </Viewbox>
+          </Grid>
           <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
            <TextBlock Text="{Binding Subtitle}" Visibility="{Binding SubVisible}" Margin="0,1,0,0" Style="{StaticResource hint}" TextTrimming="CharacterEllipsis"/>
@@ -270,6 +277,7 @@
         </Border>
         <Button Name="Quit" Content="{DynamicResource Lang.Quit}" HorizontalAlignment="Left" Margin="0,5,0,0" Background="{DynamicResource Card}"/>
        </StackPanel>
+       <TextBlock Name="GlassStatus" Visibility="Collapsed" Text="{DynamicResource Lang.GlassUnavailable}" Style="{StaticResource hint}" Margin="2,0,2,8" TextWrapping="Wrap"/>
        <StackPanel Name="Look"/>
        <DockPanel Name="StyleFooter" Margin="0,1,0,0">
         <Button Name="Restore" Content="{DynamicResource Lang.Reset}" ToolTip="{DynamicResource Lang.ResetTip}" DockPanel.Dock="Right" Foreground="{DynamicResource Muted}"/>

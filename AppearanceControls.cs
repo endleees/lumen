@@ -59,13 +59,13 @@ namespace Lumen
             return new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         }
 
-        void Card(UIElement content)
+        void Card(UIElement content, StackPanel parent = null)
         {
             var border = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
                 Padding = new Thickness(14,10,14,10), Margin = new Thickness(0,0,0,6), Child = content };
             border.SetResourceReference(Border.BackgroundProperty, "Card");
             border.SetResourceReference(Border.BorderBrushProperty, "Line");
-            container.Children.Add(border);
+            (parent ?? container).Children.Add(border);
         }
 
         static Grid Setting(string caption, FrameworkElement control, string detail = null)
@@ -358,6 +358,39 @@ namespace Lumen
 
         void BackgroundPage()
         {
+            var options=new StackPanel();
+            Toggle(I18n.Get("HyperGlass"),model.HyperGlass,enabled=>{
+                model.HyperGlass=enabled;
+                BackgroundOptions(options);
+            },I18n.Get("GlassHelp"));
+            container.Children.Add(options);
+            BackgroundOptions(options);
+        }
+
+        void BackgroundOptions(StackPanel options)
+        {
+            options.Children.Clear();
+            if(model.HyperGlass) {
+                var panel=new StackPanel();
+                var sliders=new StackPanel();
+                Action refresh=delegate {
+                    sliders.Children.Clear();
+                    sliders.Children.Add(Range(I18n.Get("Frost"),0,100,model.Frost," %",x=>model.Frost=x));
+                    sliders.Children.Add(Range(I18n.Get("Tint"),0,100,model.Tint," %",x=>model.Tint=x));
+                    sliders.Children.Add(Range(I18n.Get("Refraction"),0,100,model.Refraction," %",x=>model.Refraction=x));
+                    sliders.Children.Add(Range(I18n.Get("Saturation"),0,100,model.Saturation," %",x=>model.Saturation=x));
+                    sliders.Children.Add(Range(I18n.Get("Surface"),0,100,model.Surface," %",x=>model.Surface=x));
+                };
+                refresh();
+                panel.Children.Add(sliders);
+                var defaults=Choice(I18n.Get("ResetGlass"),()=>{model.ResetGlass();refresh();changed();});
+                defaults.HorizontalAlignment=HorizontalAlignment.Left;
+                defaults.Margin=new Thickness(0,8,0,0);
+                panel.Children.Add(defaults);
+                Card(panel,options);
+                return;
+            }
+
             var actions=Horizontal();
             Button color=null,reset=null;
             Action paint=delegate {
@@ -369,7 +402,7 @@ namespace Lumen
             reset.Margin=new Thickness(6,0,0,0);
             actions.Children.Add(color);actions.Children.Add(reset);
             paint();
-            Card(Setting(I18n.Get("BgColor"),actions));
+            Card(Setting(I18n.Get("BgColor"),actions),options);
 
             var basis=new StackPanel();
             var file=Horizontal();
@@ -392,8 +425,8 @@ namespace Lumen
             basis.Children.Add(imageName);
             basis.Children.Add(opacity);
             repaint();
-            Card(basis);
-            Card(Range(I18n.Get("Transparency"),0,48,model.Transparency," %",x=>model.Transparency=x));
+            Card(basis,options);
+            Card(Range(I18n.Get("Transparency"),0,48,model.Transparency," %",x=>model.Transparency=x),options);
         }
 
         void Typography()
@@ -416,6 +449,7 @@ namespace Lumen
             Card(Range(I18n.Get("TextSize"),12,16,model.TextSize,"",x=>model.TextSize=x));
             Card(Range(I18n.Get("IconSize"),14,22,model.IconSize,"",x=>model.IconSize=x));
             Toggle(I18n.Get("Compact"),model.Compact,x=>model.Compact=x);
+            Toggle(I18n.Get("Animate"),model.Animate,x=>model.Animate=x);
             Toggle(I18n.Get("QuickAccess"),model.ShowQuick,x=>model.ShowQuick=x,I18n.Get("QuickHelp"));
             Toggle(I18n.Get("StatusBar"),model.ShowStatus,x=>model.ShowStatus=x);
         }

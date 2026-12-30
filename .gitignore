@@ -1,5 +1,6 @@
 /bin/
 /obj/
+/glass/target/
 /Lumen.ico
 /engine/spotcore.h
 /.vs/
