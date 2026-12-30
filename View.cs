@@ -17,6 +17,23 @@ namespace Lumen
 
         void SetupView()
         {
+            var picker=Get<ComboBox>("LanguagePicker");
+            I18n.Apply(win,I18n.Load());
+            var automatic=new ComboBoxItem();
+            automatic.SetResourceReference(ContentControl.ContentProperty,"Lang.SystemLanguage");
+            picker.Items.Add(automatic);
+            for(int i=1;i<I18n.Names.Length;i++)picker.Items.Add(new ComboBoxItem{Content=I18n.Names[i]});
+            picker.SelectedIndex=Array.IndexOf(I18n.Codes,I18n.Selection);
+            picker.SelectionChanged+=(s,e)=>{
+                if(picker.SelectedIndex<0)return;
+                I18n.Apply(win,I18n.Codes[picker.SelectedIndex]);
+                Host.RefreshTray();
+                notice.Stop();SetStatus();
+                UpdateKeys();ShowRoots();
+                Text("Shortcut").Text=Host.Key<0||win.Width<600?"":I18n.Hotkey(Host.Key);
+                try {I18n.Save();}
+                catch(Exception){Text("OptionsStatus").Text=I18n.Get("SaveLanguageError");}
+            };
             persist.Tick+=(s,e)=>SavePending();
             list.PreviewMouseLeftButtonUp+=(s,e)=>{
                 var item=ItemsControl.ContainerFromElement(list,e.OriginalSource as DependencyObject) as ListBoxItem;
@@ -32,7 +49,7 @@ namespace Lumen
             }
             Wire("Restore",()=>{
                 look=new Palette();CreateEditor();ApplyChanges();
-                SetPage(page);Say("Настройки оформления сброшены");
+                SetPage(page);Say(I18n.Get("AppearanceReset"));
             });
             Get<Border>("SearchBox").MouseLeftButtonDown+=(s,e)=>{if(e.OriginalSource is Border)Focus();};
             CreateEditor();
@@ -51,7 +68,7 @@ namespace Lumen
             if(look.Wallpaper.Length>0 && look.WallpaperOpacity>0 && !(win.Resources["WallpaperBrush"] is ImageBrush)){
                 look.Wallpaper="";
                 if(page==2)SetPage(2);
-                Say("Выбери доступное локальное изображение");
+                Say(I18n.Get("ImageUnavailable"));
             }
             pending=true; persist.Stop();persist.Start();
         }
@@ -60,13 +77,13 @@ namespace Lumen
             if(!pending)return;
             persist.Stop();
             try {look.Save();pending=false;}
-            catch(Exception){Say("Не удалось сохранить оформление");}
+            catch(Exception){Say(I18n.Get("AppearanceError"));}
         }
         void ApplyView()
         {
             look.Apply(win);
             Get<Border>("SearchBox").Height=look.Compact?56:66;
-            Text("Shortcut").Text=Host.Key<0 || win.Width<600?"":Host.Keys[Host.Key];
+            Text("Shortcut").Text=Host.Key<0 || win.Width<600?"":I18n.Hotkey(Host.Key);
             Get<ScrollViewer>("ContentScroll").MaxHeight=Math.Max(130,availableHeight-97);
         }
         void LayoutRows(bool shortcuts,int count)

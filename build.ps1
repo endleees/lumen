@@ -30,7 +30,10 @@ try {
  if($LASTEXITCODE){throw 'Icon generation failed'}
  $common=@('/nologo','/codepage:65001','/platform:x64','/unsafe+','/optimize+','/warn:4','/win32manifest:app.manifest','/win32icon:Lumen.ico',
   "/lib:$fx\WPF",'/r:WindowsBase.dll','/r:PresentationCore.dll','/r:PresentationFramework.dll','/r:System.Xaml.dll',
-  '/r:System.Drawing.dll','/r:System.Windows.Forms.dll','/resource:Lumen.xaml,Lumen.xaml','Host.cs','Launcher.cs','Index.cs','View.cs','Palette.cs','AppearanceControls.cs')
+  '/r:System.Drawing.dll','/r:System.Windows.Forms.dll','/resource:Lumen.xaml,Lumen.xaml','Host.cs','I18n.cs','Launcher.cs','Index.cs','View.cs','Palette.cs','AppearanceControls.cs')
+ foreach($locale in Get-ChildItem -LiteralPath 'languages' -Filter '*.txt' -File | Sort-Object Name){
+    $common += "/resource:languages/$($locale.Name),Lang.$($locale.Name)"
+ }
  & $csc /target:winexe /main:Lumen.Host /out:bin/Lumen.exe @common
  if ($LASTEXITCODE){throw 'Lumen build failed'}
  if($Test){

@@ -42,6 +42,53 @@
    <Setter Property="Height" Value="32"/><Setter Property="Width" Value="32"/><Setter Property="Padding" Value="0"/>
    <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/><Setter Property="FontSize" Value="16"/>
   </Style>
+  <Style TargetType="ComboBoxItem">
+   <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem">
+    <Border Name="item" Background="Transparent" CornerRadius="5" Margin="4,1" Padding="10,6">
+     <DockPanel>
+      <Path Name="check" Data="M2 7 L6 11 L14 3" Stroke="{DynamicResource Accent}" StrokeThickness="1.7" StrokeLineJoin="Round" Width="16" Height="14" VerticalAlignment="Center" Visibility="Hidden" DockPanel.Dock="Right"/>
+      <ContentPresenter VerticalAlignment="Center"/>
+     </DockPanel>
+    </Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsSelected" Value="True"><Setter TargetName="check" Property="Visibility" Value="Visible"/><Setter TargetName="item" Property="Background" Value="{DynamicResource Selected}"/></Trigger>
+     <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="item" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="language" TargetType="ComboBox">
+   <Setter Property="FontFamily" Value="Segoe UI"/><Setter Property="FontSize" Value="14"/>
+   <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox">
+    <Grid>
+     <ToggleButton Focusable="False" ClickMode="Press" Cursor="Hand" IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+      <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
+       <Border Name="surface" Background="{DynamicResource Selected}" CornerRadius="6">
+        <Path Data="M1 1 L6 6 L11 1" Stroke="{DynamicResource Ink}" StrokeThickness="1.4" StrokeLineJoin="Round" Width="12" Height="8" Margin="0,0,13,0" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+       </Border>
+       <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="surface" Property="Background" Value="{DynamicResource Line}"/></Trigger>
+       </ControlTemplate.Triggers>
+      </ControlTemplate></ToggleButton.Template>
+     </ToggleButton>
+     <Border Name="outline" CornerRadius="6" BorderThickness="1" IsHitTestVisible="False">
+      <ContentPresenter Margin="12,0,32,0" VerticalAlignment="Center" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"/>
+     </Border>
+     <Popup Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Focusable="False">
+      <Border Width="{TemplateBinding ActualWidth}" Background="{DynamicResource Popup}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Margin="0,3" Padding="0,4">
+       <ScrollViewer MaxHeight="328" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
+       </ScrollViewer>
+      </Border>
+     </Popup>
+    </Grid>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="outline" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+     <Trigger Property="IsDropDownOpen" Value="True"><Setter TargetName="outline" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
   <Style x:Key="Switch" TargetType="CheckBox">
    <Setter Property="Width" Value="38"/><Setter Property="Height" Value="20"/><Setter Property="Cursor" Value="Hand"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
@@ -56,7 +103,7 @@
    </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style x:Key="tab" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-   <Setter Property="Margin" Value="1,0"/><Setter Property="Padding" Value="14,6"/>
+   <Setter Property="Margin" Value="1,0"/><Setter Property="Padding" Value="11,6"/>
    <Style.Triggers>
     <Trigger Property="Tag" Value="Current">
      <Setter Property="Background" Value="{DynamicResource Selected}"/>
@@ -115,13 +162,13 @@
      <Grid Margin="20,0,13,0">
       <Grid.ColumnDefinitions><ColumnDefinition Width="39"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
       <Viewbox Width="25" Height="25" HorizontalAlignment="Left"><Canvas Width="24" Height="24"><Path Data="{StaticResource geom_search}" Stroke="{DynamicResource Accent}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox>
-      <TextBlock Name="Placeholder" Text="Искать файлы, папки и приложения" Grid.Column="1" FontSize="{DynamicResource SearchSize}" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="1,0" IsHitTestVisible="False" TextTrimming="CharacterEllipsis"/>
-      <TextBox Name="Query" Grid.Column="1" FontSize="{DynamicResource SearchSize}" Background="Transparent" Foreground="{DynamicResource Ink}" CaretBrush="{DynamicResource Accent}" SelectionBrush="{DynamicResource Accent}" VerticalContentAlignment="Center" BorderThickness="0" Padding="0" MaxLength="240" AutomationProperties.Name="Поиск по названию">
+      <TextBlock Name="Placeholder" Text="{DynamicResource Lang.SearchHint}" Grid.Column="1" FontSize="{DynamicResource SearchSize}" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="1,0" IsHitTestVisible="False" TextTrimming="CharacterEllipsis"/>
+      <TextBox Name="Query" Grid.Column="1" FontSize="{DynamicResource SearchSize}" Background="Transparent" Foreground="{DynamicResource Ink}" CaretBrush="{DynamicResource Accent}" SelectionBrush="{DynamicResource Accent}" VerticalContentAlignment="Center" BorderThickness="0" Padding="0" MaxLength="240" AutomationProperties.Name="{DynamicResource Lang.SearchName}">
        <TextBox.Template><ControlTemplate TargetType="TextBox"><Border Background="Transparent"><ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" Margin="0,0,6,0"/></Border></ControlTemplate></TextBox.Template>
       </TextBox>
       <TextBlock Name="Shortcut" Grid.Column="2" Style="{StaticResource hint}" Margin="6,0,12,0"/>
-      <Button Name="Clear" Grid.Column="2" Style="{StaticResource icon}" Margin="0,0,4,0" Visibility="Collapsed" ToolTip="Очистить" AutomationProperties.Name="Очистить"><Viewbox Width="16" Height="16" HorizontalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="{StaticResource geom_x}" Stroke="{DynamicResource Muted}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox></Button>
-      <Button Name="Settings" Grid.Column="3" Style="{StaticResource icon}" ToolTip="Настройки  ·  Ctrl + ," AutomationProperties.Name="Настройки"><Viewbox Width="19" Height="19" HorizontalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="{StaticResource geom_gear}" Stroke="{DynamicResource Muted}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox></Button>
+      <Button Name="Clear" Grid.Column="2" Style="{StaticResource icon}" Margin="0,0,4,0" Visibility="Collapsed" ToolTip="{DynamicResource Lang.Clear}" AutomationProperties.Name="{DynamicResource Lang.Clear}"><Viewbox Width="16" Height="16" HorizontalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="{StaticResource geom_x}" Stroke="{DynamicResource Muted}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox></Button>
+      <Button Name="Settings" Grid.Column="3" Style="{StaticResource icon}" ToolTip="{DynamicResource Lang.SettingsTip}" AutomationProperties.Name="{DynamicResource Lang.Settings}"><Viewbox Width="19" Height="19" HorizontalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="{StaticResource geom_gear}" Stroke="{DynamicResource Muted}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox></Button>
      </Grid>
     </Border>
     <Border Name="Body" Background="{DynamicResource Panel}" CornerRadius="0,0,14,14">
@@ -131,7 +178,7 @@
        <TextBlock Name="Heading" Style="{StaticResource hint}" FontWeight="SemiBold" Margin="0,0,130,0" TextTrimming="CharacterEllipsis"/>
        <TextBlock Name="Meta" Style="{StaticResource hint}" HorizontalAlignment="Right"/>
       </Grid>
-       <ListBox Name="List" Margin="9,0,9,9" ItemContainerStyle="{StaticResource row}" AutomationProperties.Name="Результаты">
+       <ListBox Name="List" Margin="9,0,9,9" ItemContainerStyle="{StaticResource row}" AutomationProperties.Name="{DynamicResource Lang.Results}">
         <ListBox.ItemTemplate><DataTemplate>
          <Grid ToolTip="{Binding FullPath}" Background="Transparent">
           <Grid.ColumnDefinitions><ColumnDefinition Width="35"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -163,9 +210,9 @@
       <TextBlock Name="Status" Style="{StaticResource hint}" TextTrimming="CharacterEllipsis"/>
      </DockPanel>
      <StackPanel Name="Commands" Orientation="Horizontal" Grid.Column="1" VerticalAlignment="Center">
-      <Button Name="Back" Padding="8,5"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource hint}" Text="Назад"/><Border Style="{StaticResource cap}"><TextBlock Text="Esc" FontSize="11"/></Border></StackPanel></Button>
-      <Button Name="Open" Padding="8,5"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource hint}" Text="Открыть"/><Border Style="{StaticResource cap}"><TextBlock Text="Enter" FontSize="11"/></Border></StackPanel></Button>
-      <Button Name="Actions" Padding="8,5"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource hint}" Text="Действия"/><Border Style="{StaticResource cap}"><TextBlock Text="Ctrl K" FontSize="11"/></Border></StackPanel></Button>
+      <Button Name="Back" Padding="8,5"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource hint}" Text="{DynamicResource Lang.Back}"/><Border Style="{StaticResource cap}"><TextBlock Text="Esc" FontSize="11"/></Border></StackPanel></Button>
+      <Button Name="Open" Padding="8,5"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource hint}" Text="{DynamicResource Lang.Open}"/><Border Style="{StaticResource cap}"><TextBlock Text="Enter" FontSize="11"/></Border></StackPanel></Button>
+      <Button Name="Actions" Padding="8,5"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource hint}" Text="{DynamicResource Lang.Actions}"/><Border Style="{StaticResource cap}"><TextBlock Text="Ctrl K" FontSize="11"/></Border></StackPanel></Button>
      </StackPanel>
     </Grid>
     </Border>
@@ -174,49 +221,58 @@
     <StackPanel>
      <Border Background="{DynamicResource Header}" CornerRadius="14,14,0,0" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
       <DockPanel Height="60" Margin="13,0,17,0">
-       <Button Name="CloseSettings" Style="{StaticResource icon}" ToolTip="Назад  ·  Esc" AutomationProperties.Name="Назад"><Viewbox Width="20" Height="20" HorizontalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="{StaticResource geom_back}" Stroke="{DynamicResource Ink}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox></Button>
-       <TextBlock Text="Настройки" FontSize="17" VerticalAlignment="Center" FontWeight="SemiBold" Margin="8,0,0,0"/>
+       <Button Name="CloseSettings" Style="{StaticResource icon}" ToolTip="{DynamicResource Lang.BackTip}" AutomationProperties.Name="{DynamicResource Lang.Back}"><Viewbox Width="20" Height="20" HorizontalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="{StaticResource geom_back}" Stroke="{DynamicResource Ink}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox></Button>
+       <TextBlock Text="{DynamicResource Lang.Settings}" FontSize="17" VerticalAlignment="Center" FontWeight="SemiBold" Margin="8,0,0,0"/>
        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-        <Button Name="Tab0" Style="{StaticResource tab}" Content="Поиск"/>
-        <Button Name="Tab1" Style="{StaticResource tab}" Content="Тема"/>
-        <Button Name="Tab2" Style="{StaticResource tab}" Content="Фон"/>
-        <Button Name="Tab3" Style="{StaticResource tab}" Content="Вид"/>
+        <Button Name="Tab0" Style="{StaticResource tab}" Content="{DynamicResource Lang.Search}"/>
+        <Button Name="Tab1" Style="{StaticResource tab}" Content="{DynamicResource Lang.Theme}"/>
+        <Button Name="Tab2" Style="{StaticResource tab}" Content="{DynamicResource Lang.Background}"/>
+        <Button Name="Tab3" Style="{StaticResource tab}" Content="{DynamicResource Lang.View}"/>
        </StackPanel>
       </DockPanel>
      </Border>
      <ScrollViewer Name="ContentScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Margin="16,12,16,8">
        <StackPanel Name="General">
+        <Border Style="{StaticResource card}" Padding="14,10">
+         <DockPanel>
+          <ComboBox Name="LanguagePicker" AutomationProperties.Name="{DynamicResource Lang.Language}" Style="{StaticResource language}" DockPanel.Dock="Right" Width="214" Height="32"/>
+          <Viewbox Width="18" Height="18" Margin="0,0,10,0">
+           <Canvas Width="24" Height="24"><Path Data="M22 12 A10 10 0 1 1 2 12 A10 10 0 1 1 22 12 M2 12 H22 M12 2 C6 6 6 18 12 22 C18 18 18 6 12 2" Stroke="{DynamicResource Accent}" StrokeThickness="1.7" StrokeLineJoin="Round"/></Canvas>
+          </Viewbox>
+          <TextBlock Text="{DynamicResource Lang.Language}" VerticalAlignment="Center" Style="{StaticResource title}" TextWrapping="Wrap"/>
+         </DockPanel>
+        </Border>
         <Border Style="{StaticResource card}"><StackPanel>
-         <TextBlock Text="Вызов поиска" Style="{StaticResource title}" Margin="0,0,0,11"/>
+         <TextBlock Text="{DynamicResource Lang.Hotkey}" Style="{StaticResource title}" Margin="0,0,0,11"/>
          <UniformGrid Columns="3">
-          <Button Name="AltSpace" Content="Alt + Пробел" Padding="4,7" Margin="0,0,6,0"/>
-          <Button Name="CtrlAltSpace" Content="Ctrl + Alt + Пробел" Padding="4,7" Margin="0,0,6,0"/>
-          <Button Name="CtrlShiftSpace" Content="Ctrl + Shift + Пробел" Padding="4,7"/>
+          <Button Name="AltSpace" Content="{DynamicResource Lang.AltSpace}" Padding="4,7" Margin="0,0,6,0"/>
+          <Button Name="CtrlAltSpace" Content="{DynamicResource Lang.CtrlAltSpace}" Padding="4,7" Margin="0,0,6,0"/>
+          <Button Name="CtrlShiftSpace" Content="{DynamicResource Lang.CtrlShiftSpace}" Padding="4,7"/>
          </UniformGrid>
          <TextBlock Name="ComboNote" Style="{StaticResource hint}" TextWrapping="Wrap" Margin="0,10,0,4"/>
          <Border Background="{DynamicResource Line}" Height="1" Margin="0,10,0,12"/>
-         <DockPanel><CheckBox Name="Startup" Style="{StaticResource Switch}" DockPanel.Dock="Right" AutomationProperties.Name="Запускать при входе в Windows"/>
-          <TextBlock Text="Запускать при входе в Windows" VerticalAlignment="Center"/></DockPanel>
+         <DockPanel><CheckBox Name="Startup" Style="{StaticResource Switch}" DockPanel.Dock="Right" AutomationProperties.Name="{DynamicResource Lang.Startup}"/>
+          <TextBlock TextWrapping="Wrap" Margin="0,0,8,0" Text="{DynamicResource Lang.Startup}" VerticalAlignment="Center"/></DockPanel>
         </StackPanel></Border>
         <Border Style="{StaticResource card}">
          <StackPanel>
           <DockPanel Margin="0,0,0,7">
            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-            <Button Name="Refresh" Content="Обновить индекс" Margin="0,0,6,0"/>
-            <Button Name="Add" Content="+ Добавить папку" Background="{DynamicResource Selected}" Padding="12,7"/>
+            <Button Name="Refresh" Content="{DynamicResource Lang.Refresh}" Margin="0,0,6,0"/>
+            <Button Name="Add" Content="{DynamicResource Lang.AddFolder}" Background="{DynamicResource Selected}" Padding="12,7"/>
            </StackPanel>
-           <TextBlock Text="Папки для поиска" VerticalAlignment="Center" Style="{StaticResource title}"/>
+           <TextBlock TextWrapping="Wrap" Margin="0,0,6,0" Text="{DynamicResource Lang.Folders}" VerticalAlignment="Center" Style="{StaticResource title}"/>
           </DockPanel>
           <StackPanel Name="Roots"/>
           <TextBlock Name="OptionsStatus" Style="{StaticResource hint}" Margin="0,12,0,0" TextWrapping="Wrap"/>
          </StackPanel>
         </Border>
-        <Button Name="Quit" Content="Выйти из Lumen" HorizontalAlignment="Left" Margin="0,5,0,0" Background="{DynamicResource Card}"/>
+        <Button Name="Quit" Content="{DynamicResource Lang.Quit}" HorizontalAlignment="Left" Margin="0,5,0,0" Background="{DynamicResource Card}"/>
        </StackPanel>
        <StackPanel Name="Look"/>
        <DockPanel Name="StyleFooter" Margin="0,1,0,0">
-        <Button Name="Restore" Content="Сбросить вид" ToolTip="Вернуть стандартное оформление" DockPanel.Dock="Right" Foreground="{DynamicResource Muted}"/>
+        <Button Name="Restore" Content="{DynamicResource Lang.Reset}" ToolTip="{DynamicResource Lang.ResetTip}" DockPanel.Dock="Right" Foreground="{DynamicResource Muted}"/>
         <TextBlock Name="LookNotice" Style="{StaticResource hint}" Margin="2,0,0,0" TextWrapping="Wrap"/>
        </DockPanel>
       </StackPanel>
@@ -224,7 +280,7 @@
     </StackPanel>
    </Border>
    <Grid Name="Overlay" Background="#38000000" Visibility="Collapsed" Margin="3">
-    <Border Background="{DynamicResource Popup}" CornerRadius="10" BorderBrush="{DynamicResource Line}" BorderThickness="1" VerticalAlignment="Bottom" HorizontalAlignment="Right" Width="305" Padding="5" Margin="0,3,9,8">
+    <Border Background="{DynamicResource Popup}" CornerRadius="10" BorderBrush="{DynamicResource Line}" BorderThickness="1" VerticalAlignment="Bottom" HorizontalAlignment="Right" Width="324" Padding="5" Margin="0,3,9,8">
      <StackPanel Name="ActionMenu"/>
     </Border>
    </Grid>

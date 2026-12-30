@@ -90,14 +90,14 @@ namespace Lumen
         void Toggle(string caption, bool value, Action<bool> write, string detail = null)
         {
             var line = Horizontal();
-            var state = Label(value ? "Вкл." : "Выкл.", true);
+            var state = Label(value ? I18n.Get("On") : I18n.Get("Off"), true);
             state.Margin = new Thickness(0,0,10,0);
             var check = new CheckBox { Style = (Style)win.Resources["Switch"], IsChecked = value, Cursor = Cursors.Hand };
             AutomationProperties.SetName(check, caption);
             check.Click += (s,e) => {
                 bool enabled = check.IsChecked == true;
                 write(enabled);
-                state.Text = enabled ? "Вкл." : "Выкл.";
+                state.Text = enabled ? I18n.Get("On") : I18n.Get("Off");
                 changed();
             };
             line.Children.Add(state);
@@ -137,7 +137,7 @@ namespace Lumen
         {
             button.SetResourceReference(Control.BorderBrushProperty,selected ? "Accent" : "Line");
             button.SetResourceReference(Control.BackgroundProperty,selected ? "Selected" : "Card");
-            AutomationProperties.SetItemStatus(button,selected ? "Выбрано" : "");
+            AutomationProperties.SetItemStatus(button,selected ? I18n.Get("Selected") : "");
         }
 
         static SolidColorBrush Paint(string hex)
@@ -169,8 +169,8 @@ namespace Lumen
         void Themes()
         {
             var section = new StackPanel();
-            section.Children.Add(Label("Тема"));
-            string[] labels = { "Система", "Светлая", "Тёмная", "Чёрная OLED" };
+            section.Children.Add(Label(I18n.Get("Theme")));
+            string[] labels = { I18n.Get("System"), I18n.Get("Light"), I18n.Get("Dark"), I18n.Get("Oled") };
             var options = new UniformGrid { Columns = 4, Margin = new Thickness(-4,10,-4,1) };
             var buttons = new Button[4];
             var indicators = new Border[4];
@@ -214,17 +214,17 @@ namespace Lumen
             section.Children.Add(options);
             Card(section);
             AccentPicker();
-            Toggle("Акцент в верхней панели",model.TintHeader,x=>model.TintHeader=x);
-            Toggle("Цветные значки по типу файла",model.ColorIcons,x=>model.ColorIcons=x);
+            Toggle(I18n.Get("TintHeader"),model.TintHeader,x=>model.TintHeader=x);
+            Toggle(I18n.Get("ColorIcons"),model.ColorIcons,x=>model.ColorIcons=x);
         }
 
         void AccentPicker()
         {
             var panel = new StackPanel();
-            panel.Children.Add(Label("Цвет акцента"));
+            panel.Children.Add(Label(I18n.Get("Accent")));
             var colors = new WrapPanel { Margin = new Thickness(0,8,0,0) };
             string[] shades = { "#4CC2FF","#0078D4","#9667CE","#E3008C","#F03B43","#FA6711","#FFBA08","#15975A","#00B7C3","#72848D" };
-            string[] names = { "Голубой","Синий","Фиолетовый","Розовый","Красный","Оранжевый","Жёлтый","Зелёный","Бирюзовый","Серый" };
+            string[] names = { I18n.Get("SkyBlue"),I18n.Get("Blue"),I18n.Get("Purple"),I18n.Get("Pink"),I18n.Get("Red"),I18n.Get("Orange"),I18n.Get("Yellow"),I18n.Get("Green"),I18n.Get("Teal"),I18n.Get("Gray") };
             var circles = new Button[shades.Length];
             Button system=null,custom=null;
             Action update = delegate {
@@ -235,10 +235,10 @@ namespace Lumen
                     if(active)customColor=false;
                     if(active)circles[i].SetResourceReference(Control.BorderBrushProperty,"Ink");
                     else circles[i].BorderBrush=Brushes.Transparent;
-                    AutomationProperties.SetItemStatus(circles[i],active?"Выбрано":"");
+                    AutomationProperties.SetItemStatus(circles[i],active?I18n.Get("Selected"):"");
                 }
                 Mark(custom,customColor);
-                custom.Content=customColor ? model.Accent : "Свой цвет…";
+                custom.Content=customColor ? model.Accent : I18n.Get("CustomColor");
             };
             system=Choice("Windows",()=>{model.Accent="system";update();changed();});
             system.Margin=new Thickness(0,2,6,2);
@@ -253,7 +253,7 @@ namespace Lumen
                 circles[i]=button;
                 colors.Children.Add(button);
             }
-            custom=Choice("Свой цвет…",()=>PickColor("Accent",color=>{model.Accent=color;update();changed();}));
+            custom=Choice(I18n.Get("CustomColor"),()=>PickColor("Accent",color=>{model.Accent=color;update();changed();}));
             custom.Margin=new Thickness(6,2,0,2);
             colors.Children.Add(custom);
             panel.Children.Add(colors);
@@ -280,7 +280,7 @@ namespace Lumen
                     if(dialog.ShowDialog(new Owner(win))==Forms.DialogResult.OK)
                         picked("#"+(dialog.Color.ToArgb() & 0xFFFFFF).ToString("X6",CultureInfo.InvariantCulture));
                 }
-            } catch(Exception) { alert("Не удалось выбрать цвет."); }
+            } catch(Exception) { alert(I18n.Get("ColorError")); }
             finally { modal(false); }
         }
 
@@ -289,14 +289,14 @@ namespace Lumen
             modal(true);
             try {
                 var open=new Microsoft.Win32.OpenFileDialog {
-                    Title="Выбери фоновое изображение",
-                    Filter="Изображения|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tiff;*.tif",
+                    Title=I18n.Get("PickImage"),
+                    Filter=I18n.Get("Images")+"|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tiff;*.tif",
                     CheckFileExists=true,Multiselect=false
                 };
                 if(open.ShowDialog(win)!=true)return;
                 string path=Path.GetFullPath(open.FileName);
                 if(path.StartsWith(@"\\",StringComparison.Ordinal) || new DriveInfo(Path.GetPathRoot(path)).DriveType==DriveType.Network){
-                    alert("Выбери изображение на локальном диске.");return;
+                    alert(I18n.Get("LocalImage"));return;
                 }
                 using(var stream=File.OpenRead(path)) {
                     var source=System.Windows.Media.Imaging.BitmapDecoder.Create(stream,
@@ -305,7 +305,7 @@ namespace Lumen
                     if(source.Frames.Count==0) throw new InvalidDataException();
                 }
                 picked(path);
-            } catch(Exception) { alert("Не удалось открыть изображение."); }
+            } catch(Exception) { alert(I18n.Get("ImageError")); }
             finally { modal(false); }
         }
 
@@ -361,15 +361,15 @@ namespace Lumen
             var actions=Horizontal();
             Button color=null,reset=null;
             Action paint=delegate {
-                color.Content=String.IsNullOrEmpty(model.Background)?"Выбрать…":model.Background;
+                color.Content=String.IsNullOrEmpty(model.Background)?I18n.Get("Choose"):model.Background;
                 reset.IsEnabled=!String.IsNullOrEmpty(model.Background);
             };
-            color=Choice("Выбрать цвет",()=>PickColor("Panel",s=>{model.Background=s;paint();changed();}));
-            reset=Choice("По теме",()=>{model.Background="";paint();changed();});
+            color=Choice(I18n.Get("PickColor"),()=>PickColor("Panel",s=>{model.Background=s;paint();changed();}));
+            reset=Choice(I18n.Get("UseTheme"),()=>{model.Background="";paint();changed();});
             reset.Margin=new Thickness(6,0,0,0);
             actions.Children.Add(color);actions.Children.Add(reset);
             paint();
-            Card(Setting("Цвет фона",actions));
+            Card(Setting(I18n.Get("BgColor"),actions));
 
             var basis=new StackPanel();
             var file=Horizontal();
@@ -377,30 +377,30 @@ namespace Lumen
             imageName.TextWrapping=TextWrapping.NoWrap;
             imageName.TextTrimming=TextTrimming.CharacterEllipsis;
             imageName.Margin=new Thickness(0,0,0,10);
-            var opacity=Range("Видимость изображения",0,100,model.WallpaperOpacity," %",x=>model.WallpaperOpacity=x);
+            var opacity=Range(I18n.Get("ImageOpacity"),0,100,model.WallpaperOpacity," %",x=>model.WallpaperOpacity=x);
             Button clear=null;
             Action repaint=delegate {
                 bool has=!String.IsNullOrEmpty(model.Wallpaper);
                 clear.IsEnabled=has;opacity.IsEnabled=has;opacity.Opacity=has?1:.45;
-                imageName.Text=has?Path.GetFileName(model.Wallpaper):"Не выбрано";
+                imageName.Text=has?Path.GetFileName(model.Wallpaper):I18n.Get("None");
                 imageName.ToolTip=has?model.Wallpaper:null;
             };
-            file.Children.Add(Choice("Обзор…",()=>PickWallpaper(s=>{model.Wallpaper=s;repaint();changed();})));
-            clear=Choice("Убрать",()=>{model.Wallpaper="";repaint();changed();});
+            file.Children.Add(Choice(I18n.Get("Browse"),()=>PickWallpaper(s=>{model.Wallpaper=s;repaint();changed();})));
+            clear=Choice(I18n.Get("Remove"),()=>{model.Wallpaper="";repaint();changed();});
             clear.Margin=new Thickness(6,0,0,0);file.Children.Add(clear);
-            basis.Children.Add(Setting("Фоновое изображение",file));
+            basis.Children.Add(Setting(I18n.Get("Wallpaper"),file));
             basis.Children.Add(imageName);
             basis.Children.Add(opacity);
             repaint();
             Card(basis);
-            Card(Range("Прозрачность панелей",0,48,model.Transparency," %",x=>model.Transparency=x));
+            Card(Range(I18n.Get("Transparency"),0,48,model.Transparency," %",x=>model.Transparency=x));
         }
 
         void Typography()
         {
             var fonts=new[]{"Segoe UI","Arial","Calibri","Verdana","Tahoma","Consolas"};
             var panel=new StackPanel();
-            panel.Children.Add(Label("Шрифт интерфейса"));
+            panel.Children.Add(Label(I18n.Get("Font")));
             var choices=new UniformGrid { Columns=3,Margin=new Thickness(-3,8,-3,0) };
             var buttons=new Button[fonts.Length];
             Action update=delegate{
@@ -413,11 +413,11 @@ namespace Lumen
                 buttons[i]=button;choices.Children.Add(button);
             }
             update();panel.Children.Add(choices);Card(panel);
-            Card(Range("Размер текста",12,16,model.TextSize,"",x=>model.TextSize=x));
-            Card(Range("Размер значков в результатах",14,22,model.IconSize,"",x=>model.IconSize=x));
-            Toggle("Компактный режим",model.Compact,x=>model.Compact=x);
-            Toggle("Быстрый доступ",model.ShowQuick,x=>model.ShowQuick=x,"Четыре папки под строкой поиска.");
-            Toggle("Строка состояния",model.ShowStatus,x=>model.ShowStatus=x);
+            Card(Range(I18n.Get("TextSize"),12,16,model.TextSize,"",x=>model.TextSize=x));
+            Card(Range(I18n.Get("IconSize"),14,22,model.IconSize,"",x=>model.IconSize=x));
+            Toggle(I18n.Get("Compact"),model.Compact,x=>model.Compact=x);
+            Toggle(I18n.Get("QuickAccess"),model.ShowQuick,x=>model.ShowQuick=x,I18n.Get("QuickHelp"));
+            Toggle(I18n.Get("StatusBar"),model.ShowStatus,x=>model.ShowStatus=x);
         }
     }
 }

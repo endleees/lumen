@@ -17,7 +17,7 @@ namespace Lumen
     internal sealed class Row
     {
         public Entry Data {get;private set;}
-        public string Title {get{return Data.Name;}}
+        public string Title {get;private set;}
         public string FullPath {get{return Data.Path;}}
         public string Subtitle {get;private set;}
         public Visibility SubVisible {get{return String.IsNullOrEmpty(Subtitle)?Visibility.Collapsed:Visibility.Visible;}}
@@ -49,21 +49,22 @@ namespace Lumen
         public Row(Entry entry,bool quick,Window win,Palette look)
         {
             Data=entry;
+            Title=quick?I18n.Get(entry.Name):entry.Name;
             string icon="docs",color="#91BDFA";
             if(entry.IsDirectory){
-                Kind=quick?"":"Папка";
+                Kind=quick?"":I18n.Get("Folder");
                 icon="folder";
                 if(quick)switch(entry.Name){
-                    case "Загрузки":icon="downloads";color="#60CCFD";break;
-                    case "Рабочий стол":icon="desktop";color="#BBA3F3";break;
-                    case "Документы":icon="docs";color="#73D8C1";break;
-                    case "Изображения":icon="photos";color="#FF9CC0";break;
+                    case "Downloads":icon="downloads";color="#60CCFD";break;
+                    case "Desktop":icon="desktop";color="#BBA3F3";break;
+                    case "Documents":icon="docs";color="#73D8C1";break;
+                    case "Pictures":icon="photos";color="#FF9CC0";break;
                 }
             } else {
                 string ext=Path.GetExtension(entry.Path).ToLowerInvariant();
                 Kind=Size(entry.Bytes);
                 switch(ext){
-                    case ".lnk":case ".exe":case ".appref-ms":icon="apps";color="#B3A1FF";Kind=ext==".lnk"?"Ярлык":"Программа";break;
+                    case ".lnk":case ".exe":case ".appref-ms":icon="apps";color="#B3A1FF";Kind=ext==".lnk"?I18n.Get("Shortcut"):I18n.Get("Program");break;
                     case ".png":case ".jpg":case ".jpeg":case ".gif":case ".webp":case ".avif":case ".svg":case ".heic":icon="photos";color="#FF9CC0";break;
                     case ".zip":case ".rar":case ".7z":case ".tar":case ".gz":icon="archive";color="#FFC36F";break;
                     case ".pdf":color="#FF978B";break;
@@ -86,10 +87,10 @@ namespace Lumen
         }
         static string Size(long bytes)
         {
-            string[] u={"Б","КБ","МБ","ГБ","ТБ"};
+            string[] u={"Bytes","KB","MB","GB","TB"};
             double n=bytes; int i=0;
             while(n>=1024 && i<u.Length-1){n/=1024;i++;}
-            return n.ToString(i==0?"0":"0.#")+" "+u[i];
+            return n.ToString(i==0?"0":"0.#",I18n.Culture)+" "+I18n.Get(u[i]);
         }
     }
 
@@ -142,9 +143,9 @@ namespace Lumen
             Wire("Open",()=>Open(false)); Wire("Actions",()=>Menu(overlay.Visibility!=Yes));
             Wire("Back",Back); Wire("Settings",()=>Options(true));Wire("CloseSettings",()=>Options(false));
             Wire("Quit",Host.Quit);
-            Wire("Refresh",()=>{Start();Text("OptionsStatus").Text="Обновляем индекс…";});
+            Wire("Refresh",()=>{Start();Text("OptionsStatus").Text=I18n.Get("Refreshing");});
             Wire("Add",ChooseRoot);
-            Get<CheckBox>("Startup").Click+=(s,e)=>{try {Host.Startup=Get<CheckBox>("Startup").IsChecked==true;} catch(Exception){Text("OptionsStatus").Text="Не удалось поменять автозапуск."; }SetStartup();};
+            Get<CheckBox>("Startup").Click+=(s,e)=>{try {Host.Startup=Get<CheckBox>("Startup").IsChecked==true;} catch(Exception){Text("OptionsStatus").Text=I18n.Get("StartupError"); }SetStartup();};
             for(int i=0;i<3;i++){int key=i;Wire(KeyButton(i),()=>SetKey(key));}
             quick=Shortcuts();
             SetupView();
@@ -157,19 +158,19 @@ namespace Lumen
             var user=Environment.GetFolderPath(Environment.SpecialFolder.Programs);
             var names=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
             foreach(var pair in new[]{
-                new{F=Environment.SpecialFolder.DesktopDirectory,N="Рабочий стол"},new{F=Environment.SpecialFolder.MyDocuments,N="Документы"},
-                new{F=Environment.SpecialFolder.MyPictures,N="Изображения"},new{F=Environment.SpecialFolder.MyMusic,N="Музыка"},
-                new{F=Environment.SpecialFolder.MyVideos,N="Видео"}}) {
+                new{F=Environment.SpecialFolder.DesktopDirectory,N="Desktop"},new{F=Environment.SpecialFolder.MyDocuments,N="Documents"},
+                new{F=Environment.SpecialFolder.MyPictures,N="Pictures"},new{F=Environment.SpecialFolder.MyMusic,N="Music"},
+                new{F=Environment.SpecialFolder.MyVideos,N="Videos"}}) {
                 var dir=Environment.GetFolderPath(pair.F);
                 if(dir!="")names[dir]=pair.N;
             }
             foreach(string path in paths){
                 if(path==common || path==user || !Directory.Exists(path))continue;
                 string display;
-                if(!names.TryGetValue(path,out display)) display="Загрузки";
+                if(!names.TryGetValue(path,out display)) display="Downloads";
                 items.Add(new Entry{Path=path,Name=display,IsDirectory=true});
             }
-            return items.OrderBy(x=>x.Name=="Загрузки"?0:1).Take(4).ToArray();
+            return items.OrderBy(x=>x.Name=="Downloads"?0:1).Take(4).ToArray();
         }
         internal void Start()
         {
@@ -185,13 +186,13 @@ namespace Lumen
         void Post(Action action){if(!win.Dispatcher.HasShutdownStarted) win.Dispatcher.BeginInvoke(action);}
         void SetStatus()
         {
-            string caption=(indexing?"Индексация  ·  ":"В индексе  ·  ")+progress.ToString("N0",System.Globalization.CultureInfo.GetCultureInfo("ru-RU"));
+            string caption=I18n.Get(indexing?"Indexing":"Indexed")+"  ·  "+progress.ToString("N0",I18n.Culture);
             if(!notice.IsEnabled){
                 status.Text=caption;
                 Text("LookNotice").Text="";
                 Text("Meta").Text=Text("Meta").Tag as string ?? "";
             }
-            Text("OptionsStatus").Text=caption+"     ·     Исключение папки не удаляет файлы.";
+            Text("OptionsStatus").Text=caption+"     ·     "+I18n.Get("ExcludeNote");
         }
         void Say(string s){
             notice.Stop();status.Text=s;Text("LookNotice").Text=s;
@@ -251,7 +252,7 @@ namespace Lumen
             delay.Stop();
             int id=++revision;
             if(IsQuick) {
-                ShowRows(look.ShowQuick?quick:new Entry[0],"Быстрый доступ","","","",true);
+                ShowRows(look.ShowQuick?quick:new Entry[0],I18n.Get("QuickAccess"),"","","",true);
                 return;
             }
             string text=query.Text;
@@ -260,14 +261,14 @@ namespace Lumen
             try {
                 Entry[] hits=await Task.Run(()=>Search.Find(snap,text));
                 if(discarded || id!=revision)return;
-                ShowRows(hits,"Результаты",hits.Length>50?"Первые 50":hits.Length.ToString(),
-                    indexing?"Ищем в новых папках…":"Совпадений нет",
-                    indexing?"Результаты появятся по мере индексации.":"Попробуй часть названия или добавь папку в настройках.",false);
+                ShowRows(hits,I18n.Get("Results"),hits.Length>50?I18n.Get("Top50"):hits.Length.ToString(),
+                    indexing?I18n.Get("Searching"):I18n.Get("NoMatches"),
+                    indexing?I18n.Get("IndexingHelp"):I18n.Get("SearchHelp"),false);
                 bool? open=openWhenReady;
                 openWhenReady=null;
                 if(open.HasValue && hits.Length!=0 && win.IsActive)Open(open.Value);
             } catch(Exception) {
-                if(id==revision) {openWhenReady=null;ShowRows(new Entry[0],"Поиск","","Не удалось загрузить поиск","Проверь, что spotcore.dll находится рядом с Lumen.exe.",false);}
+                if(id==revision) {openWhenReady=null;ShowRows(new Entry[0],I18n.Get("Search"),"",I18n.Get("SearchUnavailable"),I18n.Get("CheckDll"),false);}
             }
         }
         void CancelCopies()
@@ -285,42 +286,44 @@ namespace Lumen
             copies=new CancellationTokenSource();
             var local=copies;
             var token=local.Token;
-            string header="Копии  ·  "+original.Name;
-            ShowRows(new Entry[0],header,"","Сравниваем файлы…","Esc — отменить проверку.",false);
+            string header=I18n.Get("Copies")+"  ·  "+original.Name;
+            ShowRows(new Entry[0],header,"",I18n.Get("Comparing"),I18n.Get("CancelCompare"),false);
             try {
                 var matches=await Task.Run(()=>Catalog.FindCopies(snap,original,token));
                 if(discarded || id!=revision || token.IsCancellationRequested)return;
-                ShowRows(matches,header,matches.Length>50?"50 из "+matches.Length:matches.Length.ToString(),
-                  "Других копий не найдено",indexing?"Индексация ещё идёт. Повтори проверку после завершения.":"Проверены доступные локальные файлы из индекса.",false);
+                ShowRows(matches,header,matches.Length>50?I18n.Format("CountOf",matches.Length):matches.Length.ToString(),
+                  I18n.Get("NoCopies"),indexing?I18n.Get("RetryLater"):I18n.Get("FilesChecked"),false);
             } catch(OperationCanceledException){} catch(Exception){
-                if(id==revision)ShowRows(new Entry[0],header,"","Не удалось сравнить файлы","Проверь, что файл доступен.",false);
+                if(id==revision)ShowRows(new Entry[0],header,"",I18n.Get("CompareError"),I18n.Get("CheckFile"),false);
             } finally { if(copies==local)copies=null;local.Dispose(); }
         }
         void Open(bool reveal)
         {
             if(Current==null || paused)return;
             var f=Current.Data;
-            if(!File.Exists(f.Path)&&!Directory.Exists(f.Path)){Say("Файл перемещён или удалён");return;}
+            if(!File.Exists(f.Path)&&!Directory.Exists(f.Path)){Say(I18n.Get("Moved"));return;}
             try {
                 var info=reveal?new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"),"/select,\""+f.Path+"\""):
                     new ProcessStartInfo(f.Path);
                 info.UseShellExecute=true;
                 Process.Start(info);Host.Hide();
-            } catch(Exception) {Say("Не удалось открыть");}
+            } catch(Exception) {Say(I18n.Get("OpenError"));}
         }
         void Copy()
         {
             if(Current==null || paused)return;
-            try {Clipboard.SetText(Current.Data.Path);Say("Путь скопирован");}
-            catch(Exception){Say("Буфер обмена занят");}
+            try {Clipboard.SetText(Current.Data.Path);Say(I18n.Get("Copied"));}
+            catch(Exception){Say(I18n.Get("ClipboardBusy"));}
         }
         void ActionItem(string title,string shortcut,Action activate)
         {
             var panel=Get<StackPanel>("ActionMenu");
-            var grid=new Grid { Width=260 };
-            grid.Children.Add(new TextBlock{Text=title,FontSize=14});
+            var grid=new Grid { Width=282 };
+            grid.ColumnDefinitions.Add(new ColumnDefinition());
+            grid.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+            grid.Children.Add(new TextBlock{Text=title,FontSize=14,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,10,0)});
             var keyText=new TextBlock{Text=shortcut,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center,FontSize=12};
-            keyText.SetResourceReference(TextBlock.ForegroundProperty,"Muted");grid.Children.Add(keyText);
+            Grid.SetColumn(keyText,1);keyText.SetResourceReference(TextBlock.ForegroundProperty,"Muted");grid.Children.Add(keyText);
             var button=new Button{Content=grid,Padding=new Thickness(9,8,9,8)};
             button.Click+=(s,e)=>{Menu(false);activate();};
             panel.Children.Add(button);
@@ -333,10 +336,10 @@ namespace Lumen
             }
             if(Current==null || paused)return;
             var panel=Get<StackPanel>("ActionMenu");panel.Children.Clear();
-            ActionItem("Открыть","Enter",()=>Open(false));
-            ActionItem("Показать в папке","Ctrl + Enter",()=>Open(true));
-            ActionItem("Копировать путь","Ctrl + Shift + C",Copy);
-            if(!Current.Data.IsDirectory && !duplicateView)ActionItem("Найти дубликаты","Ctrl + D",Duplicates);
+            ActionItem(I18n.Get("Open"),"Enter",()=>Open(false));
+            ActionItem(I18n.Get("Reveal"),"Ctrl + Enter",()=>Open(true));
+            ActionItem(I18n.Get("CopyPath"),"Ctrl + Shift + C",Copy);
+            if(!Current.Data.IsDirectory && !duplicateView)ActionItem(I18n.Get("FindCopies"),"Ctrl + D",Duplicates);
             overlay.Visibility=Yes;((Button)panel.Children[0]).Focus();
         }
         void OnKey(object sender,KeyEventArgs e)
@@ -344,6 +347,7 @@ namespace Lumen
             var key=e.Key==Key.System?e.SystemKey:e.Key;
             bool ctrl=(Keyboard.Modifiers&ModifierKeys.Control)!=0;
             bool shift=(Keyboard.Modifiers&ModifierKeys.Shift)!=0;
+            if(options.Visibility==Yes && Get<ComboBox>("LanguagePicker").IsDropDownOpen)return;
             if(key==Key.Escape){
                 e.Handled=true;
                 if(overlay.Visibility==Yes)Menu(false);
@@ -387,12 +391,12 @@ namespace Lumen
                 var button=Btn(KeyButton(i));button.SetResourceReference(Control.BackgroundProperty,i==Host.Key?"Accent":"Selected");
                 button.SetResourceReference(Control.ForegroundProperty,i==Host.Key?"Inverse":"Ink");
             }
-            Text("ComboNote").Text=Host.Key<0?"Все сочетания заняты. Поиск можно открыть через значок в трее.":
-              Host.Key==0?"Пока Lumen запущен, Alt + Пробел открывает поиск вместо системного меню окна.":"Нажми "+Host.Keys[Host.Key]+", чтобы открыть или скрыть окно поиска.";
+            Text("ComboNote").Text=Host.Key<0?I18n.Get("HotkeysBusy"):
+              I18n.Format(Host.Key==0?"OverrideNote":"ToggleNote",I18n.Hotkey(Host.Key));
         }
         void SetKey(int i)
         {
-            if(!Host.Bind(i)){Text("ComboNote").Text="Сочетание занято другой программой. Выбери другое.";return;}
+            if(!Host.Bind(i)){Text("ComboNote").Text=I18n.Get("HotkeyBusy");return;}
             UpdateKeys();Save();
         }
         void SetStartup()
@@ -401,13 +405,13 @@ namespace Lumen
         }
         void Save()
         {
-            try{Host.Save();}catch(Exception){Text("OptionsStatus").Text="Не удалось записать настройки. Изменения действуют до выхода.";}
+            try{Host.Save();}catch(Exception){Text("OptionsStatus").Text=I18n.Get("SaveError");}
         }
         void ShowRoots()
         {
             var panel=Get<StackPanel>("Roots");
             panel.Children.Clear();
-            if(Host.Roots.Length==0)panel.Children.Add(new TextBlock{Text="Добавь первую папку для поиска.",Margin=new Thickness(5,14,0,14)});
+            if(Host.Roots.Length==0)panel.Children.Add(new TextBlock{Text=I18n.Get("FirstFolder"),Margin=new Thickness(5,14,0,14)});
             foreach(string path in Host.Roots){
                 string captured=path;
                 var grid=new Grid{Height=34};
@@ -415,7 +419,7 @@ namespace Lumen
                     FontSize=13,TextTrimming=TextTrimming.CharacterEllipsis,Margin=new Thickness(5,0,44,0),};
                 label.SetResourceReference(TextBlock.ForegroundProperty,"Ink");
                 grid.Children.Add(label);
-                var remove=new Button { Content="\uE711",Style=(Style)win.Resources["icon"],FontSize=12,Height=29,HorizontalAlignment=HorizontalAlignment.Right,ToolTip="Исключить из поиска" };
+                var remove=new Button { Content="\uE711",Style=(Style)win.Resources["icon"],FontSize=12,Height=29,HorizontalAlignment=HorizontalAlignment.Right,ToolTip=I18n.Get("Exclude") };
                 remove.Click+=(s,e)=>{Host.Roots=Host.Roots.Where(p=>p!=captured).ToArray();ChangedRoots();};
                 grid.Children.Add(remove);panel.Children.Add(grid);
             }
@@ -425,17 +429,17 @@ namespace Lumen
         {
             BusyDialog=true;
             try {
-                using(var dialog=new Forms.FolderBrowserDialog{Description="Выбери локальную папку или диск для поиска",ShowNewFolderButton=false}) {
+                using(var dialog=new Forms.FolderBrowserDialog{Description=I18n.Get("PickFolder"),ShowNewFolderButton=false}) {
                     if(dialog.ShowDialog(new Owner(win))!=Forms.DialogResult.OK)return;
                     string path=Path.GetFullPath(dialog.SelectedPath);
                     if(path.StartsWith(@"\\") || new DriveInfo(Path.GetPathRoot(path)).DriveType==DriveType.Network){
-                        Text("OptionsStatus").Text="Поддерживаются только локальные папки.";return;
+                        Text("OptionsStatus").Text=I18n.Get("LocalOnly");return;
                     }
                     if(Host.Roots.Any(p=>String.Equals(p,path,StringComparison.OrdinalIgnoreCase)))return;
                     Host.Roots=Host.Roots.Concat(new[]{path}).ToArray();ChangedRoots();
                     Get<ScrollViewer>("ContentScroll").ScrollToBottom();
                 }
-            } catch(Exception){Text("OptionsStatus").Text="Не удалось добавить папку.";}
+            } catch(Exception){Text("OptionsStatus").Text=I18n.Get("AddError");}
             finally {BusyDialog=false;win.Activate();}
         }
         sealed class Owner:Forms.IWin32Window {

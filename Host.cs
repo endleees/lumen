@@ -15,7 +15,6 @@ namespace Lumen
 {
     internal static class Host
     {
-        internal static readonly string[] Keys = { "Alt + Пробел", "Ctrl + Alt + Пробел", "Ctrl + Shift + Пробел" };
         static readonly uint[] Modifiers = { 1, 3, 6 };
         static readonly string AppDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Lumen");
         static readonly string ConfigPath = Path.Combine(AppDir, "preferences.txt");
@@ -71,14 +70,14 @@ namespace Lumen
                         if (!exiting && window.IsVisible && !window.IsActive && !launcher.BusyDialog) Hide();
                     }));
                 };
-                for(int i=0;i<Keys.Length;i++) if(Bind((preferred+i)%Keys.Length)) break;
+                for(int i=0;i<Modifiers.Length;i++) if(Bind((preferred+i)%Modifiers.Length)) break;
                 icon=System.Drawing.Icon.ExtractAssociatedIcon(Forms.Application.ExecutablePath);
                 tray=new Forms.NotifyIcon { Icon=icon, Text=TrayText(), Visible=true };
                 var menu=new Forms.ContextMenuStrip();
-                menu.Items.Add("Открыть Lumen",null,(s,e)=>Show(false));
-                menu.Items.Add("Настройки",null,(s,e)=>Show(true));
+                menu.Items.Add(I18n.Get("TrayOpen"),null,(s,e)=>Show(false));
+                menu.Items.Add(I18n.Get("Settings"),null,(s,e)=>Show(true));
                 menu.Items.Add(new Forms.ToolStripSeparator());
-                menu.Items.Add("Выйти",null,(s,e)=>Quit());
+                menu.Items.Add(I18n.Get("Exit"),null,(s,e)=>Quit());
                 tray.ContextMenuStrip=menu;
                 tray.MouseClick+=(s,e)=> {if(e.Button==Forms.MouseButtons.Left) Show(false);};
                 awake=ThreadPool.RegisterWaitForSingleObject(wake,(s,t)=>window.Dispatcher.BeginInvoke(new Action(()=>Show(false))),null,-1,false);
@@ -118,7 +117,16 @@ namespace Lumen
             if(tray!=null) tray.Text=TrayText();
             return true;
         }
-        static string TrayText() { return Key<0?"Lumen":"Lumen  ·  "+Keys[Key]; }
+        static string TrayText() { return Key<0?"Lumen":"Lumen  ·  "+I18n.Hotkey(Key); }
+        internal static void RefreshTray()
+        {
+            if(tray==null)return;
+            tray.Text=TrayText();
+            var items=tray.ContextMenuStrip.Items;
+            items[0].Text=I18n.Get("TrayOpen");
+            items[1].Text=I18n.Get("Settings");
+            items[3].Text=I18n.Get("Exit");
+        }
         internal static void Show(bool settings)
         {
             if(exiting || launcher.BusyDialog) return;
@@ -153,7 +161,7 @@ namespace Lumen
             try {
                 string[] lines=File.ReadAllLines(ConfigPath);
                 int key;
-                if(lines.Length>0 && int.TryParse(lines[0],out key) && key>=0 && key<Keys.Length) {
+                if(lines.Length>0 && int.TryParse(lines[0],out key) && key>=0 && key<Modifiers.Length) {
                     Roots=new string[lines.Length-1];
                     Array.Copy(lines,1,Roots,0,Roots.Length);
                     return key;
@@ -198,7 +206,7 @@ namespace Lumen
             fixed(char* names=index.Names, text=q)
             fixed(uint* offsets=index.Offsets, result=ids)
                 n=spot_search(names,(UIntPtr)index.Names.Length,offsets,(UIntPtr)index.Offsets.Length,text,(UIntPtr)q.Length,result,(UIntPtr)ids.Length);
-            if(n<0 || n>ids.Length)throw new InvalidDataException("Ошибка модуля поиска.");
+            if(n<0 || n>ids.Length)throw new InvalidDataException(I18n.Get("SearchError"));
             Entry[] hits=new Entry[n];
             for(int i=0;i<n;i++)hits[i]=index.Items[ids[i]];
             return hits;
