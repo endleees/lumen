@@ -1,0 +1,57 @@
+namespace spotcore
+
+priv fn hits(files: [str], needle: str, limit: u64) -> Vec<u32> {
+    let names: Vec<u16> = []
+    let offsets: Vec<u32> = [0]
+    for f in files {
+        std.utf16.utf8_to_utf16_into(f, mut names)
+        offsets.push(names.len().to_u32())
+    }
+    let ids = Vec.filled<u32>(limit, 0)
+    let query = std.utf16.utf8_to_utf16(needle)
+    let found = top_matches(names, offsets, query, mut ids)
+    ids.slice(0, found.to_u64())
+}
+
+test "exact name, stem, prefix, word, substring, abbreviation" {
+    let files = ["mycat.txt", "a cat.doc", "catastrophe", "cat.md", "cat", "car and tree"]
+    assert std.slice.eq(hits(files, "cat", 12), [4u32, 3, 2, 1, 0, 5])
+    assert std.slice.eq(hits(files, "cat", 2), [4u32, 3])
+}
+
+test "stable ties and zero capacity" {
+    let files = ["abc.txt", "abc.txt", "abc.txt"]
+    assert std.slice.eq(hits(files, "abc", 2), [0u32, 1])
+    assert hits(files, "abc", 0).is_empty()
+}
+
+test "Cyrillic and non-BMP names" {
+    let files = ["акт.doc", "годовой отчёт.pdf", "отчёт.xlsx", "отчёт за год.doc", "𐐷.txt"]
+    assert std.slice.eq(hits(files, "отчёт", 4), [2u32, 3, 1])
+    assert std.slice.eq(hits(files, "  отчёт    год  ", 4), [1u32, 3])
+    assert std.slice.eq(hits(files, "𐐷", 4), [4u32])
+}
+
+test "multiword keeps all terms, phrase first" {
+    let files = ["notes 2026.txt", "2026 notes.txt", "my notes.md", "2016.txt"]
+    assert std.slice.eq(hits(files, "2026 notes", 8), [1u32, 0])
+}
+
+test "single result, empty and missing queries" {
+    assert std.slice.eq(hits(["visual studio code.lnk"], "vsc", 1), [0u32])
+    assert hits(["abc.txt"], "ac", 5).is_empty()
+    assert hits(["abc.txt"], "zxy", 5).is_empty()
+    assert hits(["abc.txt"], "  ", 5).is_empty()
+    assert hits(["abc.txt"], "", 5).is_empty()
+    assert hits([], "x", 5).is_empty()
+    assert hits([""], "x", 5).is_empty()
+}
+
+test "invalid offsets produce zero results without writing output" {
+    let ids = [42u32]
+    let text = std.utf16.utf8_to_utf16("abc")
+    assert search(text, [1, 3], text, mut ids) == 0
+    assert search(text, [0, 4], text, mut ids) == 0
+    assert search(text, [0, 3, 2, 3], text, mut ids) == 0
+    assert ids[0] == 42
+}

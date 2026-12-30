@@ -1,0 +1,5 @@
+Package {
+    name: "spotcore"
+    version: "0.1.0"
+    ffi: Ffi { symbols: ["spot_search"] }
+}

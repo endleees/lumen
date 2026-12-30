@@ -1,0 +1,127 @@
+/// Filename ranking directly over the host's lowercased UTF-16 buffers.
+/// Only the query and top K results need extra space, independent of index size.
+namespace spotcore
+
+priv fn boundary(c: u16) -> bool {
+    c <= 32 || c == '.' || c == '_' || c == '-' || c == '(' || c == '[' || c == '+'
+}
+
+priv fn space(c: u16) -> bool { c <= 32 || c == 160 }
+
+/// A smaller number wins. Keep each tier disjoint even for long filenames.
+priv fn penalty(tier: u64, pos: u64, len: u64) -> u64 {
+    tier * 1000000 + std.num.min(pos, 4095u64) * 128 + std.num.min(len, 65535u64)
+}
+
+priv const MISS: u64 = 99999999
+
+/// Exact stem beats prefix, then word start, then an arbitrary substring.
+/// The host supplies UTF-16 code units, so no decoding or string allocation here.
+priv fn literal(name: [u16], q: [u16]) -> u64 {
+    if q.len() == 0 || q.len() > name.len() { return MISS }
+    let first = q[0]
+    let best = MISS
+    for i in 0..=(name.len() - q.len()) {
+        if name[i] != first { continue }
+        if !std.slice.eq(name[i..i + q.len()], q) { continue }
+        if i == 0 {
+            if q.len() == name.len() { return 0 }
+            if name[q.len()] == '.' {
+                let stem = for j in (q.len() + 1)..name.len() {
+                    if name[j] == '.' { break false }
+                } else { true }
+                if stem { return penalty(1, 0, name.len()) }
+            }
+            return penalty(2, 0, name.len())
+        }
+        if boundary(name[i - 1]) { return penalty(3, i, name.len()) }
+        if best == MISS { best = penalty(4, i, name.len()) }
+    }
+    best
+}
+
+/// Abbreviations such as "vsc" in "visual studio code". Require a word
+/// boundary and keep short queries literal to avoid floods of weak hits.
+priv fn abbreviation(name: [u16], q: [u16]) -> u64 {
+    if q.len() < 3 || q.len() > 16 || q.len() >= name.len() { return MISS }
+    let first = q[0]
+    for i in 0..=(name.len() - q.len()) {
+        if name[i] != first || (i != 0 && !boundary(name[i - 1])) { continue }
+        let j = 1u64
+        let gaps = 0u64
+        let end = std.num.min(name.len(), i + 6 * q.len() + 4)
+        for k in (i + 1)..end {
+            if name[k] != q[j] { gaps += 1; continue }
+            if boundary(name[k - 1]) { gaps /= 2 }
+            j += 1
+            if j == q.len() { return penalty(7, i + gaps, name.len()) }
+        }
+    }
+    MISS
+}
+
+@derive(Copy)
+priv struct Term { start: u64, end: u64 }
+
+priv fn terms(q: [u16]) -> Vec<Term> {
+    let v: Vec<Term> = []
+    let i = 0u64
+    while i < q.len() {
+        if space(q[i]) { i += 1; continue }
+        let start = i
+        while i < q.len() && !space(q[i]) { i += 1 }
+        v.push(Term { start, end: i })
+    }
+    v
+}
+
+priv fn rank(name: [u16], q: [u16], words: [Term]) -> u64 {
+    let whole = q[words[0].start..words[words.len() - 1].end]
+    let direct = literal(name, whole)
+    if direct != MISS { return direct }
+    if words.len() == 1 { return abbreviation(name, whole) }
+    let worst = 0u64
+    for w in words {
+        let hit = literal(name, q[w.start..w.end])
+        if hit == MISS { return MISS }
+        worst = std.num.max(worst, hit)
+    }
+    // Preserve each word's alignment score but prefer a contiguous phrase.
+    5000000 + worst / 4
+}
+
+/// The UTF-16 buffer contains concatenated file names. Offsets has N + 1
+/// entries including 0 and the final sentinel. The output holds indices
+/// in best-first order. Equal scores retain the host's input order.
+@export("spot_search")
+pub fn search(names: [u16], offsets: [u32], query: [u16], mut ids: [u32]) -> i32 {
+    top_matches(names, offsets, query, mut ids)
+}
+
+priv fn top_matches(names: [u16], offsets: [u32], query: [u16], mut ids: [u32]) -> i32 {
+    if offsets.len() < 2 || ids.len() == 0 || query.len() == 0 { return 0 }
+    if offsets[0] != 0 || offsets[offsets.len() - 1].to_u64() != names.len() { return 0 }
+    let n = offsets.len() - 1
+    if n > 2147483647 { return 0 }
+    let words = terms(query)
+    if words.is_empty() { return 0 }
+    let limit = std.num.min(n, ids.len())
+    let heap = std.BinaryHeap.with_capacity<u64>(limit)
+    let start = 0u64
+    for i in 0..n {
+        let end = offsets[i + 1].to_u64()
+        if end < start || end > names.len() { return 0 }
+        let score = rank(names[start..end], query, words)
+        start = end
+        if score == MISS { continue }
+        let key = (score << 32) | i
+        if heap.len() < limit {
+            heap.push(key)
+        } else if key < (heap.peek_cloned() ?? 0) {
+            let _ = heap.replace_top(key)
+        }
+    }
+    let sorted = std.BinaryHeap.into_sorted_vec(move heap)
+    for i in 0..sorted.len() { ids[i] = (sorted[i] & 4294967295).to_u32() }
+    sorted.len().to_i32()
+}

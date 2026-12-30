@@ -1,0 +1,98 @@
+using System;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using System.Windows.Media;
+
+namespace Lumen
+{
+    internal sealed partial class Launcher
+    {
+        Palette look = Palette.Load();
+        AppearanceControls appearance;
+        readonly DispatcherTimer persist = new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(350)};
+        bool pending;
+        int page;
+        double availableHeight=562;
+
+        void SetupView()
+        {
+            persist.Tick+=(s,e)=>SavePending();
+            list.PreviewMouseLeftButtonUp+=(s,e)=>{
+                var item=ItemsControl.ContainerFromElement(list,e.OriginalSource as DependencyObject) as ListBoxItem;
+                if(item!=null && item.IsSelected && !paused){e.Handled=true;Open(false);}
+            };
+            list.PreviewMouseRightButtonUp+=(s,e)=>{
+                var item=ItemsControl.ContainerFromElement(list,e.OriginalSource as DependencyObject) as ListBoxItem;
+                if(item!=null && !paused){item.IsSelected=true;e.Handled=true;Menu(true);}
+            };
+            for(int i=0;i<4;i++) {
+                int tab=i;
+                Wire("Tab"+i,()=>SetPage(tab));
+            }
+            Wire("Restore",()=>{
+                look=new Palette();CreateEditor();ApplyChanges();
+                SetPage(page);Say("Настройки оформления сброшены");
+            });
+            Get<Border>("SearchBox").MouseLeftButtonDown+=(s,e)=>{if(e.OriginalSource is Border)Focus();};
+            CreateEditor();
+            ApplyView();
+        }
+
+        void CreateEditor()
+        {
+            appearance=new AppearanceControls(win,Get<StackPanel>("Look"),look,ApplyChanges,
+                on=>{BusyDialog=on;if(!on && win.IsVisible)win.Activate();},Say);
+        }
+
+        void ApplyChanges()
+        {
+            ApplyView();
+            if(look.Wallpaper.Length>0 && look.WallpaperOpacity>0 && !(win.Resources["WallpaperBrush"] is ImageBrush)){
+                look.Wallpaper="";
+                if(page==2)SetPage(2);
+                Say("Выбери доступное локальное изображение");
+            }
+            pending=true; persist.Stop();persist.Start();
+        }
+        void SavePending()
+        {
+            if(!pending)return;
+            persist.Stop();
+            try {look.Save();pending=false;}
+            catch(Exception){Say("Не удалось сохранить оформление");}
+        }
+        void ApplyView()
+        {
+            look.Apply(win);
+            Get<Border>("SearchBox").Height=look.Compact?56:66;
+            Text("Shortcut").Text=Host.Key<0 || win.Width<600?"":Host.Keys[Host.Key];
+            Get<ScrollViewer>("ContentScroll").MaxHeight=Math.Max(130,availableHeight-97);
+        }
+        void LayoutRows(bool shortcuts,int count)
+        {
+            bool onlyField=shortcuts && count==0;
+            bool footer=look.ShowStatus && !shortcuts && count>0;
+            var search=Get<Border>("SearchBox");
+            search.CornerRadius=onlyField?new CornerRadius(14):new CornerRadius(14,14,0,0);
+            var body=Get<Border>("Body");
+            body.Visibility=onlyField?No:Yes;
+            body.CornerRadius=footer?new CornerRadius(0):new CornerRadius(0,0,14,14);
+            Get<Border>("Bottom").Visibility=footer?Yes:No;
+            double size=(double)win.Resources[shortcuts?"QuickHeight":"ResultHeight"];
+            win.Resources["HeightOfRow"]=size;
+            double space=availableHeight-search.Height-86-(footer?41:0);
+            list.MaxHeight=(size+2)*Math.Max(1,Math.Min(6,Math.Floor(space/(size+2))));
+        }
+        void SetPage(int number)
+        {
+            page=number;
+            for(int i=0;i<4;i++)Btn("Tab"+i).Tag=i==page?"Current":"";
+            Get<StackPanel>("General").Visibility=page==0?Yes:No;
+            Get<StackPanel>("Look").Visibility=Get<DockPanel>("StyleFooter").Visibility=page==0?No:Yes;
+            if(page==0){UpdateKeys();SetStartup();ShowRoots();}
+            else appearance.Show(page-1);
+            Get<ScrollViewer>("ContentScroll").ScrollToTop();
+        }
+    }
+}
